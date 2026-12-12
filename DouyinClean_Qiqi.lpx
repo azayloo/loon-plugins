@@ -1,19 +1,11 @@
-#!name = 抖音净化·七七版
-#!desc = 顶栏频道只留「推荐、关注、中山」，屏蔽直播/精选/团购/商城/热点/经验/同城等其他频道。港版可用；大陆版主 API 有证书锁定可能吃不到。需 MITM+屏蔽 QUIC，卸载重装后首开验证，脚本日志搜「抖音顶栏净化」。（v20261212-2，更新后看不到此版本号说明插件没刷新，删掉重新导入）
+#!name = 抖音净化·七七版（已停用）
+#!desc = 已停用：频道与信息流同在 api5 主 API 域，Loon 解密按域名不能按路径分，通配解密会断信息流/声音。此版不解密、不拦 QUIC、不跑脚本，更新后抖音恢复正常，顶栏频道保持原样。（v20261213-3）
 #!author = Qiqi（自写脚本）
 #!icon = https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/83/cb/57/83cb5797-a4f4-08dd-7470-1956555b1c72/AppIcon-0-0-1x_U007emarketing-0-0-0-7-0-0-85-220.png/512x512bb.jpg
 #!tag = 去广告
 
-[Rule]
-# 只拦 QUIC（UDP），强制回落 TCP 才能 MITM；不拒 TCP
-AND,((DOMAIN-SUFFIX,amemv.com),(PROTOCOL,QUIC)),REJECT
-AND,((DOMAIN-SUFFIX,snssdk.com),(PROTOCOL,QUIC)),REJECT
-AND,((DOMAIN-SUFFIX,zijieapi.com),(PROTOCOL,QUIC)),REJECT
-
-[Script]
-http-response ^https?:\/\/(?:[\w-]+\.)?(?:amemv|snssdk)\.com\/ script-path=https://raw.githubusercontent.com/azayloo/loon-plugins/main/douyin-clean-qiqi.js, requires-body=true, timeout=10, tag=抖音顶栏净化
-
-[Mitm]
-# Loon hostname 通配只认整段 *.后缀，api5-*.amemv.com 这类半段通配不生效（实测零解密）
-# 播放/音乐/埋点/长连域证书锁定，精确排除，避免 MITM Failed 断声音
-hostname = -api-play.amemv.com, -api-play-hj.amemv.com, -v5-ex-awememusicpgc.amemv.com, -v11-awememusicpgc.amemv.com, -log0-misc-hl.amemv.com, -logbk.amemv.com, -mon0-misc-lf.amemv.com, -webcast-normal-m.amemv.com, -webcast-core-m.amemv.com, -bytelink100-ws-zjg.amemv.com, -frontier-aweme-zjg-ipainner.amemv.com, *.amemv.com, *.snssdk.com
+# 停用说明：公开资料显示信息流走 api5-normal-*.amemv.com/aweme/v1/feed/，
+# 频道配置无独立域名，与信息流同域；MITM hostname 无法只选路径，
+# *.amemv.com 通配实测断信息流（2026-12-13 00:02 一直加载）。
+# 故本版为空插件：无 Rule、无 Script、无 Mitm，不影响视频/图片音乐/其他功能。
+# 番茄规则未动。
