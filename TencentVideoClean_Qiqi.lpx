@@ -1,0 +1,40 @@
+#!name = 腾讯视频净化·七七版
+#!desc = 整个界面简洁：底栏只留首页/会员专区/个人中心，去开屏/前贴/中插/暂停广告、首页信息流广告、个人中心广告与更多功能。脚本基于 Hey-sayiwanna v1.21（适配 iPhone 9.05.00），首次启用请先关旧净化插件、卸载重装腾讯视频清缓存，MITM 证书需信任并开启屏蔽 QUIC。
+#!author = Qiqi (script by Hey-sayiwanna)
+#!homepage = https://github.com/Hey-sayiwanna/Surge-Modules
+#!system = iOS
+#!tag = 去广告
+
+[Rule]
+# 阻断需解密接口的 QUIC，防止 HTTP/3 绕过 MitM
+AND,((DOMAIN,i.video.qq.com),(PROTOCOL,QUIC)),REJECT
+AND,((DOMAIN,iacc.qq.com),(PROTOCOL,QUIC)),REJECT
+AND,((DOMAIN,config.ab.qq.com),(PROTOCOL,QUIC)),REJECT
+AND,((DOMAIN,rdelivery.qq.com),(PROTOCOL,QUIC)),REJECT
+
+# 私有旁路调度域名
+DOMAIN,iacc.stgw.qq.com,REJECT
+DOMAIN,tacc.video.qq.com,REJECT
+DOMAIN,v6-accvideo.wns.qq.com,REJECT
+DOMAIN,accvideo.wns.qq.com,REJECT
+DOMAIN,disp-qryapi.3g.qq.com,REJECT
+
+# 开屏广告下发域名（不含 iacc.qq.com，该域名需放行给脚本净化）
+DOMAIN,dp3.qq.com,REJECT
+DOMAIN,info4.video.qq.com,REJECT
+DOMAIN,info6.video.qq.com,REJECT
+DOMAIN,ios.video.mpush.qq.com,REJECT
+DOMAIN-SUFFIX,gdt.qq.com,REJECT
+DOMAIN,oth.str.mdt.qq.com,REJECT
+DOMAIN,oth.eve.mdt.qq.com,REJECT
+DOMAIN,mazu.m.qq.com,REJECT
+DOMAIN,pgdt.gtimg.cn,REJECT
+DOMAIN,vi.bls.mdt.qq.com,REJECT
+
+[Script]
+http-request ^https?:\/\/i\.video\.qq\.com\/(?:\?.*)?$ script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TencentVideo/Txvideoad.surge.v1.21.js, requires-body=true, binary-body-mode=true, timeout=10, argument="cut_tabs=1&drop_more=1", tag=腾讯视频请求净化
+http-response ^https?:\/\/(?:i\.video\.qq\.com\/|iacc\.qq\.com\/|config\.ab\.qq\.com\/tab\/GetTabRemoteConfig)(?:\?.*)?$ script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TencentVideo/Txvideoad.surge.v1.21.js, requires-body=true, binary-body-mode=true, timeout=10, argument="cut_tabs=1&drop_more=1", tag=腾讯视频界面净化
+http-response ^https:\/\/rdelivery\.qq\.com\/v1\/sdkconfig\/get(?:\?.*)?$ script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TencentVideo/Txvideoad.surge.v1.21.js, requires-body=true, timeout=10, argument="cut_tabs=1&drop_more=1", tag=腾讯视频广告配置净化
+
+[Mitm]
+hostname = i.video.qq.com, iacc.qq.com, config.ab.qq.com, rdelivery.qq.com

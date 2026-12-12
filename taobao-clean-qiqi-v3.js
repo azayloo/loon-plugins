@@ -1,0 +1,246 @@
+// Taobao clean v3 (Qiqi, self-written)
+// Structured approach: home = data.containers.*.{base,delta}.sections[]
+// (sectionBizCode decides), mine = hierarchy modules, mine feed =
+// relationrecommend API intercepted at request phase. Feed sections and
+// pageParams are never touched, so pagination keeps working.
+(function () {
+  var url = ($request && $request.url) || "";
+  var lower = url.toLowerCase();
+
+  // ---- request phase: non-home recommend feeds (mine/cart/orders/...) ----
+  if (typeof $response === "undefined" || !$response) {
+    if (lower.indexOf("mtop.relationrecommend.newfacerecommend.recommend") >= 0) {
+      var reqBody = ($request && typeof $request.body === "string") ? $request.body : "";
+      var decoded = reqBody;
+      try { if (decoded.indexOf("%") >= 0) decoded = decodeURIComponent(decoded); } catch (e) {}
+      var m = decoded.match(/recommend_(?:my_taobao|cart|orderlist|orderdetail|pay_success|collection|waitpay)[a-z0-9_]*/gi);
+      if (m && m.length) {
+        var containers = {}, seen = {};
+        m.forEach(function (cid) {
+          if (seen[cid]) return; seen[cid] = 1;
+          containers[cid] = { base: { sections: [], pageParams: { isLastPage: "y" } } };
+        });
+        $done({ response: { status: 200, headers: { "Content-Type": "application/json;charset=UTF-8" },
+          body: JSON.stringify({ api: "mtop.relationrecommend.newfacerecommend.recommend",
+            data: { containers: containers }, ret: ["SUCCESS::调用成功"], v: "1.0" }) } });
+        return;
+      }
+    }
+    $done({}); return;
+  }
+
+  var body = $response.body;
+  if (!body || typeof body !== "string") { $done({}); return; }
+
+  function textOf(node, limit) {
+    var out = "";
+    (function walk(o, d) {
+      if (out.length >= limit || d > 8 || o == null) return;
+      if (typeof o === "string") { out += o + " "; return; }
+      if (typeof o !== "object") return;
+      Object.keys(o).forEach(function (k) { walk(o[k], d + 1); });
+    })(node, 0);
+    return out;
+  }
+  function reindex(obj, keepFn) {
+    var keys = Object.keys(obj).sort(function (a, b) { return Number(a) - Number(b); });
+    var kept = keys.map(function (k) { return obj[k]; }).filter(keepFn);
+    if (kept.length === keys.length) return null;
+    var next = {};
+    kept.forEach(function (v, i) { next[String(i)] = v; });
+    return next;
+  }
+
+  // ---- home ----
+  var JUNK_BIZ = ["icon_and_miniapp", "kingkong", "icon_slider", "gongge", "huichang",
+    "coupon", "bottomfloat", "poplayer", "floatbar", "marketing_card", "brand_banner",
+    "rank", "billboard", "wind_vane", "bigsales", "newbox"];
+  function isJunkSection(sec) {
+    var bc = String((sec && sec.sectionBizCode) || "").toLowerCase();
+    if (!bc || bc === "categorytab" || bc.indexOf("searchbar") >= 0) return false;
+    if (bc.indexOf("guess") >= 0) return false; // product feed: keep, pagination lives here
+    return JUNK_BIZ.some(function (j) { return bc.indexOf(j) >= 0; }) ||
+      bc.indexOf("ad_") === 0 || bc.slice(-3) === "_ad";
+  }
+  function cleanTabs(sec) {
+    var tabs = sec && sec.content && sec.content.tabs;
+    if (!tabs || typeof tabs !== "object") return false;
+    var next = reindex(tabs, function (tb) {
+      var tid = String((tb && tb.tabId) || "").toLowerCase();
+      var txt = String((tb && tb.text) || "").trim();
+      return tid === "recommend" || txt === "推荐";
+    });
+    if (!next) return false;
+    sec.content.tabs = next; return true;
+  }
+  function cleanBottomTabList(holder) {
+    // passParams["tabbar#list"] may be JSON string or array
+    var changed = false;
+    if (!holder || typeof holder !== "object") return false;
+    Object.keys(holder).forEach(function (k) {
+      if (k.toLowerCase().indexOf("tabbar") < 0) return;
+      var v = holder[k], arr = null, wasStr = false;
+      if (typeof v === "string" && v.length > 2) { try { arr = JSON.parse(v); wasStr = true; } catch (e) {} }
+      else if (Array.isArray(v)) arr = v;
+      if (!Array.isArray(arr)) return;
+      var kept = arr.filter(function (it) {
+        var t = textOf(it, 300);
+        return t.indexOf("视频") < 0 && !/guangguang/i.test(t);
+      });
+      if (kept.length !== arr.length) { holder[k] = wasStr ? JSON.stringify(kept) : kept; changed = true; }
+    });
+    return changed;
+  }
+  function cleanTabBarItems(node, depth) {
+    if (!node || depth > 10 || typeof node !== "object") return false;
+    var changed = false;
+    if (Array.isArray(node)) { node.forEach(function (x) { if (cleanTabBarItems(x, depth + 1)) changed = true; }); return changed; }
+    Object.keys(node).forEach(function (k) {
+      var v = node[k];
+      if (k === "tabBar" && v && typeof v === "object" && v.item && typeof v.item === "object" && !Array.isArray(v.item)) {
+        var next = reindex(v.item, function (it) {
+          var t = textOf(it, 300);
+          return t.indexOf("视频") < 0 && !/guangguang/i.test(t);
+        });
+        if (next) { v.item = next; changed = true; }
+      } else if (v && typeof v === "object") {
+        if (cleanTabBarItems(v, depth + 1)) changed = true;
+      }
+    });
+    return changed;
+  }
+  var POP_KEYS = ["popDatas", "popData", "pop", "pops", "floatBar", "bottomBar", "couponFloat", "poplayer", "overlays", "homePagePopDatas"];
+  function cleanHome(root) {
+    if (!root || !root.data || typeof root.data !== "object") return false;
+    var changed = false, d = root.data;
+    POP_KEYS.forEach(function (k) { if (d[k]) { delete d[k]; changed = true; } });
+    if (cleanBottomTabList(d.passParams)) changed = true;
+    var conts = d.containers;
+    if (!conts || typeof conts !== "object") return changed;
+    Object.keys(conts).forEach(function (ck) {
+      var c = conts[ck];
+      if (!c || typeof c !== "object") return;
+      ["base", "delta"].forEach(function (br) {
+        var b = c[br];
+        if (!b || typeof b !== "object") return;
+        POP_KEYS.forEach(function (k) { if (b[k]) { delete b[k]; changed = true; } });
+        if (b.topViewSplashSection) { b.topViewSplashSection = {}; changed = true; }
+        if (cleanBottomTabList(b.passParams)) changed = true;
+        if (cleanTabBarItems(b, 0)) changed = true;
+        if (!Array.isArray(b.sections)) return;
+        var next = [];
+        b.sections.forEach(function (sec) {
+          var bc = String((sec && sec.sectionBizCode) || "").toLowerCase();
+          if (bc === "categorytab") { if (cleanTabs(sec)) changed = true; next.push(sec); return; }
+          if (isJunkSection(sec)) { changed = true; return; }
+          next.push(sec);
+        });
+        b.sections = next;
+      });
+    });
+    return changed;
+  }
+
+  // ---- mine ----
+  function blockedModule(name) {
+    var ln = String(name || "").toLowerCase();
+    return ln.indexOf("recommend") >= 0 || ln.indexOf("community") >= 0 ||
+      ln.indexOf("guessyoulike") >= 0 || ln.indexOf("couponcard") >= 0 ||
+      ln.indexOf("game") >= 0 || ln.indexOf("basementtip") >= 0;
+  }
+  function cleanMine(root) {
+    if (!root || !root.data || typeof root.data !== "object") return false;
+    var changed = false, d = root.data;
+    if (Array.isArray(d.hierarchy)) {
+      var nh = [];
+      d.hierarchy.forEach(function (g) {
+        if (Array.isArray(g)) {
+          var f = g.filter(function (mm) {
+            return !blockedModule(typeof mm === "string" ? mm : (mm && (mm.moduleName || mm.name)));
+          });
+          if (f.length !== g.length) changed = true;
+          if (f.length) nh.push(f);
+        } else if (!blockedModule(typeof g === "string" ? g : (g && (g.moduleName || g.name)))) nh.push(g);
+        else changed = true;
+      });
+      d.hierarchy = nh;
+    }
+    ["hierarchyData", "data"].forEach(function (field) {
+      var hd = d[field];
+      if (!hd || typeof hd !== "object" || Array.isArray(hd)) return;
+      Object.keys(hd).forEach(function (k) {
+        var lk = k.toLowerCase();
+        if (lk.indexOf("order") >= 0 || lk.indexOf("header") >= 0 || lk.indexOf("user") >= 0 || lk.indexOf("tool") >= 0) return;
+        var txt = textOf(hd[k], 900);
+        if (txt.indexOf("待付款") >= 0 || txt.indexOf("我的订单") >= 0) return;
+        if (blockedModule(k) || txt.indexOf("社区广场") >= 0 || txt.indexOf("猜你喜欢") >= 0 ||
+            txt.indexOf("游戏中心") >= 0 || txt.indexOf("领券中心") >= 0 || txt.indexOf("消费券待使用") >= 0) {
+          delete hd[k]; changed = true;
+        }
+      });
+    });
+    if (d.global && typeof d.global === "object") {
+      ["secScreen", "secondFloor", "basement", "basementConfig", "recommend"].forEach(function (k) {
+        if (d.global[k]) { delete d.global[k]; changed = true; }
+      });
+    }
+    if (d.pagebackContext && Array.isArray(d.pagebackContext.components)) {
+      var before = d.pagebackContext.components.length;
+      d.pagebackContext.components = d.pagebackContext.components.filter(function (c) { return !blockedModule(c); });
+      if (d.pagebackContext.components.length !== before) changed = true;
+    }
+    return changed;
+  }
+
+  function handler(root) {
+    if (lower.indexOf("wireless.home") >= 0 || lower.indexOf("newface") >= 0) return cleanHome(root);
+    if (/mclaren|mytaobao/.test(lower)) return cleanMine(root);
+    if (lower.indexOf("guangguang.redpoint") >= 0) {
+      if (root && root.data && Object.keys(root.data).length) { root.data = {}; return true; }
+      return false;
+    }
+    return false;
+  }
+  function processJson(text) {
+    try { var root = JSON.parse(text); if (handler(root)) return JSON.stringify(root); } catch (e) {}
+    return null;
+  }
+  function utf8Len(s) { var n = 0; for (var i = 0; i < s.length; i++) { var c = s.charCodeAt(i); if (c < 128) n++; else if (c < 2048) n += 2; else if (c >= 55296 && c < 56320) { n += 4; i++; } else n += 3; } return n; }
+
+  if (body.indexOf("event:") >= 0 && body.indexOf("data:") >= 0) {
+    var sep = body.indexOf("\r\n") >= 0 ? "\r\n" : "\n";
+    var blocks = body.split(sep + sep), any = false, trailerIdx = -1;
+    blocks.forEach(function (blk, bi) {
+      if (/event:\s*trailer/.test(blk)) { trailerIdx = bi; return; }
+      var lines = blk.split(sep);
+      lines.forEach(function (line, li) {
+        if (line.indexOf("data:") === 0) {
+          var done = processJson(line.slice(5).trim());
+          if (done) { lines[li] = "data: " + done; any = true; }
+        }
+      });
+      blocks[bi] = lines.join(sep);
+    });
+    if (!any) { $done({}); return; }
+    if (trailerIdx >= 0) {
+      var before = blocks.slice(0, trailerIdx).join(sep + sep) + sep + sep;
+      var tLines = blocks[trailerIdx].split(sep);
+      tLines.forEach(function (line, li) {
+        if (line.indexOf("data:") === 0) {
+          try {
+            var t = JSON.parse(line.slice(5).trim());
+            if (t && t["x-bin-length"] !== undefined) {
+              t["x-bin-length"] = String(utf8Len(before));
+              tLines[li] = "data: " + JSON.stringify(t);
+            }
+          } catch (e) {}
+        }
+      });
+      blocks[trailerIdx] = tLines.join(sep);
+    }
+    $done({ body: blocks.join(sep + sep) }); return;
+  }
+
+  var result = processJson(body);
+  $done(result ? { body: result } : {});
+})();
