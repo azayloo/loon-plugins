@@ -1,5 +1,5 @@
 #!name = 抖音净化·七七版
-#!desc = 顶栏频道只留「推荐、关注、中山」，屏蔽直播/精选/团购/商城/热点/经验等其他频道。港版可用；大陆版主 API 有证书锁定可能吃不到。需 MITM+屏蔽 QUIC，卸载重装后首开验证，脚本日志搜「抖音顶栏净化」。
+#!desc = 顶栏频道只留「推荐、关注、中山」，屏蔽直播/精选/团购/商城/热点/经验/同城等其他频道。港版可用；大陆版主 API 有证书锁定可能吃不到。需 MITM+屏蔽 QUIC，卸载重装后首开验证，脚本日志搜「抖音顶栏净化」。（v20261212-2，更新后看不到此版本号说明插件没刷新，删掉重新导入）
 #!author = Qiqi（自写脚本）
 #!icon = https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/83/cb/57/83cb5797-a4f4-08dd-7470-1956555b1c72/AppIcon-0-0-1x_U007emarketing-0-0-0-7-0-0-85-220.png/512x512bb.jpg
 #!tag = 去广告
@@ -9,12 +9,11 @@
 AND,((DOMAIN-SUFFIX,amemv.com),(PROTOCOL,QUIC)),REJECT
 AND,((DOMAIN-SUFFIX,snssdk.com),(PROTOCOL,QUIC)),REJECT
 AND,((DOMAIN-SUFFIX,zijieapi.com),(PROTOCOL,QUIC)),REJECT
-AND,((DOMAIN-KEYWORD,api5-),(PROTOCOL,QUIC)),REJECT
-AND,((DOMAIN-KEYWORD,life5-),(PROTOCOL,QUIC)),REJECT
 
 [Script]
-http-response ^https?:\/\/(?:api\.amemv\.com|aweme\.snssdk\.com|api\d+-[\w-]+\.amemv\.com|life\d+-[\w-]+\.amemv\.com|api\d*-normal-[\w-]+\.(?:amemv|snssdk)\.com)\/ script-path=https://raw.githubusercontent.com/azayloo/loon-plugins/main/douyin-clean-qiqi.js, requires-body=true, timeout=10, tag=抖音顶栏净化
+http-response ^https?:\/\/(?:[\w-]+\.)?(?:amemv|snssdk)\.com\/ script-path=https://raw.githubusercontent.com/azayloo/loon-plugins/main/douyin-clean-qiqi.js, requires-body=true, timeout=10, tag=抖音顶栏净化
 
 [Mitm]
-# 只解密频道 API 域，不用 *.amemv.com 通配；播放/音乐域（api-play*、*awememusicpgc*）证书锁定，解密必 MITM Failed 且断声音
-hostname = -api-play*.amemv.com, -*awememusicpgc*.amemv.com, -log*.amemv.com, -mon*.amemv.com, -webcast*.amemv.com, -bytelink*.amemv.com, -frontier*.amemv.com, api.amemv.com, aweme.snssdk.com, api5-*.amemv.com, life5-*.amemv.com, api*-normal-*.amemv.com, api*-normal-*.snssdk.com
+# Loon hostname 通配只认整段 *.后缀，api5-*.amemv.com 这类半段通配不生效（实测零解密）
+# 播放/音乐/埋点/长连域证书锁定，精确排除，避免 MITM Failed 断声音
+hostname = -api-play.amemv.com, -api-play-hj.amemv.com, -v5-ex-awememusicpgc.amemv.com, -v11-awememusicpgc.amemv.com, -log0-misc-hl.amemv.com, -logbk.amemv.com, -mon0-misc-lf.amemv.com, -webcast-normal-m.amemv.com, -webcast-core-m.amemv.com, -bytelink100-ws-zjg.amemv.com, -frontier-aweme-zjg-ipainner.amemv.com, *.amemv.com, *.snssdk.com
