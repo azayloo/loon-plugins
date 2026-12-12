@@ -4,6 +4,7 @@
 #!homepage = https://github.com/Hey-sayiwanna/Surge-Modules
 #!system = iOS
 #!tag = 去广告
+#!icon = https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/8e/bf/e0/8ebfe099-7235-39be-4444-909647de4d93/AppIcon-0-0-1x_U007epad-0-1-0-0-sRGB-85-220.png/512x512bb.jpg
 
 [Rule]
 # 阻断需解密接口的 QUIC，防止 HTTP/3 绕过 MitM
