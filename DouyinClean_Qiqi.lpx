@@ -11,8 +11,8 @@ AND,((DOMAIN-SUFFIX,snssdk.com),(PROTOCOL,QUIC)),REJECT
 AND,((DOMAIN-SUFFIX,zijieapi.com),(PROTOCOL,QUIC)),REJECT
 
 [Script]
-http-response ^https?:\/\/(?!api-play\.)(?:[\w-]+\.)?(?:amemv\.com|snssdk\.com|zijieapi\.com)\/ script-path=https://raw.githubusercontent.com/azayloo/loon-plugins/main/douyin-clean-qiqi.js, requires-body=true, timeout=10, tag=抖音顶栏净化
+http-response ^https?:\/\/(?:api\.amemv\.com|aweme\.snssdk\.com|api\d*-normal-[\w-]+\.(?:amemv|snssdk)\.com)\/ script-path=https://raw.githubusercontent.com/azayloo/loon-plugins/main/douyin-clean-qiqi.js, requires-body=true, timeout=10, tag=抖音顶栏净化
 
 [Mitm]
-# 排除播放/锁定与埋点域名，只解密频道相关 API，避免 MITM Failed 刷屏
-hostname = -api-play.amemv.com, -bsync*-normal-*.zijieapi.com, -mssdk*-normal-*.zijieapi.com, *.amemv.com, *.snssdk.com, *.zijieapi.com
+# 只解密频道 API 域，不用 *.amemv.com 通配；播放/音乐域（api-play*、*awememusicpgc*）证书锁定，解密必 MITM Failed 且断声音
+hostname = -api-play*.amemv.com, -*awememusicpgc*.amemv.com, api.amemv.com, aweme.snssdk.com, api*-normal-*.amemv.com, api*-normal-*.snssdk.com
