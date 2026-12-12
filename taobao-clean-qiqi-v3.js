@@ -7,27 +7,8 @@
   var url = ($request && $request.url) || "";
   var lower = url.toLowerCase();
 
-  // ---- request phase: non-home recommend feeds (mine/cart/orders/...) ----
-  if (typeof $response === "undefined" || !$response) {
-    if (lower.indexOf("mtop.relationrecommend.newfacerecommend.recommend") >= 0) {
-      var reqBody = ($request && typeof $request.body === "string") ? $request.body : "";
-      var decoded = reqBody;
-      try { if (decoded.indexOf("%") >= 0) decoded = decodeURIComponent(decoded); } catch (e) {}
-      var m = decoded.match(/recommend_(?:my_taobao|cart|orderlist|orderdetail|pay_success|collection|waitpay)[a-z0-9_]*/gi);
-      if (m && m.length) {
-        var containers = {}, seen = {};
-        m.forEach(function (cid) {
-          if (seen[cid]) return; seen[cid] = 1;
-          containers[cid] = { base: { sections: [], pageParams: { isLastPage: "y" } } };
-        });
-        $done({ response: { status: 200, headers: { "Content-Type": "application/json;charset=UTF-8" },
-          body: JSON.stringify({ api: "mtop.relationrecommend.newfacerecommend.recommend",
-            data: { containers: containers }, ret: ["SUCCESS::调用成功"], v: "1.0" }) } });
-        return;
-      }
-    }
-    $done({}); return;
-  }
+  // request phase: never intercept (shared feed API)
+  if (typeof $response === "undefined" || !$response) { $done({}); return; }
 
   if (/wireless\.home\.(?:newface\.stream|stream)\./.test(lower)) { $done({}); return; }
   var body = $response.body;
@@ -59,7 +40,8 @@
   function isJunkSection(sec) {
     var bc = String((sec && sec.sectionBizCode) || "").toLowerCase();
     if (!bc || bc === "categorytab" || bc.indexOf("searchbar") >= 0) return false;
-    if (bc.indexOf("guess") >= 0) return false; // product feed: keep, pagination lives here
+    // product feed / pagination sections: always keep
+    if (/guess|feed|recommend|waterfall|stream|goods|product|item_list|itemlist/.test(bc)) return false;
     return JUNK_BIZ.some(function (j) { return bc.indexOf(j) >= 0; }) ||
       bc.indexOf("ad_") === 0 || bc.slice(-3) === "_ad";
   }
@@ -115,11 +97,11 @@
     var changed = false;
     if (Array.isArray(node)) {
       var txt = node.map(function(x){return textOf(x,120);}).join("|");
-      if (node.length > 1 && txt.indexOf("推荐") >= 0 && (txt.indexOf("国补") >= 0 || txt.indexOf("闪购") >= 0 || txt.indexOf("关注") >= 0)) {
+      if (node.length > 1 && node.length <= 12 && txt.length < 1200 && txt.indexOf("推荐") >= 0 && (txt.indexOf("国补") >= 0 || txt.indexOf("闪购") >= 0 || txt.indexOf("关注") >= 0)) {
         var kept = node.filter(function(x){ var t=textOf(x,120); return t.indexOf("推荐")>=0 && t.indexOf("国补")<0; });
         if (kept.length && kept.length < node.length) { node.length = 0; kept.forEach(function(x){node.push(x);}); return true; }
       }
-      if (node.length > 2 && txt.indexOf("视频") >= 0 && txt.indexOf("首页") >= 0 && txt.indexOf("购物车") >= 0) {
+      if (node.length > 2 && node.length <= 8 && txt.length < 1200 && txt.indexOf("视频") >= 0 && txt.indexOf("首页") >= 0 && txt.indexOf("购物车") >= 0) {
         var k2 = node.filter(function(x){ return textOf(x,120).indexOf("视频") < 0; });
         if (k2.length < node.length) { node.length = 0; k2.forEach(function(x){node.push(x);}); return true; }
       }
@@ -129,6 +111,7 @@
     Object.keys(node).forEach(function(k){
       var v = node[k];
       if ((k === "tabs" || k === "tabList" || k === "channelTabs") && v && typeof v === "object" && !Array.isArray(v)) {
+        if (Object.keys(v).length > 12) return;
         var next = reindex(v, function(tb){ var t=textOf(tb,160); return t.indexOf("推荐")>=0 && t.indexOf("国补")<0 && t.indexOf("闪购")<0; });
         if (next && Object.keys(next).length) { node[k] = next; changed = true; return; }
       }
@@ -221,7 +204,29 @@
     return changed;
   }
 
+  // ---- shared recommend feed: empty ONLY non-home containers ----
+  var BLOCKED_CID = /^recommend_(?:my_taobao|cart|orderlist|orderdetail|pay_success|collection|waitpay)[a-z0-9_]*$/i;
+  function cleanRelation(root) {
+    var conts = root && root.data && root.data.containers;
+    if (!conts || typeof conts !== "object") return false;
+    var changed = false;
+    Object.keys(conts).forEach(function (ck) {
+      if (!BLOCKED_CID.test(ck)) return; // home/other feed: untouched
+      var c = conts[ck];
+      if (!c || typeof c !== "object") return;
+      ["base", "delta"].forEach(function (br) {
+        var b = c[br];
+        if (!b || typeof b !== "object") return;
+        if (Array.isArray(b.sections) && b.sections.length) { b.sections = []; changed = true; }
+        b.pageParams = b.pageParams || {};
+        if (b.pageParams.isLastPage !== "y") { b.pageParams.isLastPage = "y"; changed = true; }
+      });
+      if (!c.base && !c.delta) { conts[ck] = { base: { sections: [], pageParams: { isLastPage: "y" } } }; changed = true; }
+    });
+    return changed;
+  }
   function handler(root) {
+    if (lower.indexOf("relationrecommend") >= 0) return cleanRelation(root);
     if (lower.indexOf("wireless.home") >= 0 || lower.indexOf("newface") >= 0) return cleanHome(root);
     if (/mclaren|mytaobao/.test(lower)) return cleanMine(root);
     if (lower.indexOf("guangguang.redpoint") >= 0) {
