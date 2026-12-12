@@ -57,4 +57,4 @@ http-response ^https?:\/\/(?:acs|guide-acs|trade-acs)\.m\.taobao\.com(?:\.[A-Za-
 http-response ^https?:\/\/(?:acs|guide-acs|trade-acs)\.m\.taobao\.com(?:\.[A-Za-z0-9.-]+)?\/gw\/mtop\.guge\.guangguang\.redpoint\/ script-path=https://raw.githubusercontent.com/azayloo/loon-plugins/main/taobao-clean-qiqi-v3.js, requires-body=true, binary-body-mode=false, timeout=10, tag=淘宝视频角标
 
 [Mitm]
-hostname = *.gds.alibabadns.com, acs.m.taobao.com, guide-acs.m.taobao.com, trade-acs.m.taobao.com, waimai-guide.ele.me, poplayer.template.alibaba.com
+hostname = *.gds.alibabadns.com, acs.m.taobao.com, guide-acs.m.taobao.com, trade-acs.m.taobao.com, waimai-guide.ele.me, poplayer.template.alibaba.com, amdc.m.taobao.com, amdc.wapa.taobao.com
