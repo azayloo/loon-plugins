@@ -46,7 +46,7 @@
   }
   try {
     var body = $response.body;
-    if (!body) { $done({}); return; }
+    if (!body || body.indexOf("推荐") < 0) { $done({}); return; }
     var obj = JSON.parse(body);
     var cleaned = walk(obj);
     $done({ body: JSON.stringify(cleaned) });
