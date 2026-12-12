@@ -1,8 +1,8 @@
 #!name = 抖音净化·七七版
 #!desc = 顶栏频道只留「推荐、关注、中山」，屏蔽直播/精选/团购/商城/热点/经验等其他频道。注意：大陆版抖音主 API 有证书锁定，MITM 可能吃不到，脚本日志无触发即为吃不到，需卸载重装后首开验证。
 #!author = Qiqi（自写脚本）
-#!tag = 去广告
 #!icon = https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/83/cb/57/83cb5797-a4f4-08dd-7470-1956555b1c72/AppIcon-0-0-1x_U007emarketing-0-0-0-7-0-0-85-220.png/512x512bb.jpg
+#!tag = 去广告
 
 [Rule]
 AND,((DOMAIN-SUFFIX,amemv.com),(PROTOCOL,QUIC)),REJECT

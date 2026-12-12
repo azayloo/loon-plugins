@@ -1,10 +1,10 @@
 #!name = 腾讯视频净化·七七版
 #!desc = 整个界面简洁：底栏只留首页/会员专区/个人中心，去开屏/前贴/中插/暂停广告、首页信息流广告、个人中心广告与更多功能。脚本基于 Hey-sayiwanna v1.21（适配 iPhone 9.05.00），首次启用请先关旧净化插件、卸载重装腾讯视频清缓存，MITM 证书需信任并开启屏蔽 QUIC。
 #!author = Qiqi (script by Hey-sayiwanna)
+#!icon = https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/8e/bf/e0/8ebfe099-7235-39be-4444-909647de4d93/AppIcon-0-0-1x_U007epad-0-1-0-0-sRGB-85-220.png/512x512bb.jpg
 #!homepage = https://github.com/Hey-sayiwanna/Surge-Modules
 #!system = iOS
 #!tag = 去广告
-#!icon = https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/8e/bf/e0/8ebfe099-7235-39be-4444-909647de4d93/AppIcon-0-0-1x_U007epad-0-1-0-0-sRGB-85-220.png/512x512bb.jpg
 
 [Rule]
 # 阻断需解密接口的 QUIC，防止 HTTP/3 绕过 MitM

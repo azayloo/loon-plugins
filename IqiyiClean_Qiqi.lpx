@@ -1,10 +1,10 @@
 #!name = 爱奇艺净化·七七版
 #!desc = 整个界面简洁：去开屏/播放广告、首页信息流广告、搜索/评论广告，精简底栏与顶部tab、我的页面菜单，去青少年弹窗。脚本基于 fmz200 blockAds 合集爱奇艺部分（2026-11-25 更新）。首次启用请先关旧的爱奇艺去广告插件，MITM 证书需信任并开启屏蔽 QUIC；开屏残留时清爱奇艺缓存或卸载重装。
 #!author = Qiqi (script by fmz200)
+#!icon = https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/66/23/f3/6623f361-dfaa-e4c6-1cdd-9d795d5c0ac2/AppIcon-0-0-1x_U007epad-0-0-0-1-0-0-sRGB-85-220.png/512x512bb.jpg
 #!homepage = https://github.com/fmz200/wool_scripts
 #!system = iOS
 #!tag = 去广告
-#!icon = https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/66/23/f3/6623f361-dfaa-e4c6-1cdd-9d795d5c0ac2/AppIcon-0-0-1x_U007epad-0-0-0-1-0-0-sRGB-85-220.png/512x512bb.jpg
 
 [Rule]
 AND,((DOMAIN,cards.iqiyi.com),(PROTOCOL,QUIC)),REJECT
