@@ -142,6 +142,7 @@
     var changed = false, d = root.data;
     POP_KEYS.forEach(function (k) { if (d[k]) { delete d[k]; changed = true; } });
     if (cleanBottomTabList(d.passParams)) changed = true;
+    if (cleanTabBarItems(d, 0)) changed = true;
     if (sweepTabs(d, 0)) changed = true;
     var conts = d.containers;
     if (!conts || typeof conts !== "object") return changed;
