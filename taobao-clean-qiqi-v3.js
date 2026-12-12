@@ -1,4 +1,4 @@
-// Taobao clean v4 (Qiqi, self-written)
+// Taobao clean v5 (Qiqi, self-written)
 // Structured approach: home = data.containers.*.{base,delta}.sections[]
 // (sectionBizCode decides), mine = hierarchy modules, mine feed =
 // relationrecommend API intercepted at request phase. Feed sections and
@@ -36,18 +36,29 @@
   // ---- home ----
   var JUNK_BIZ = ["icon_and_miniapp", "kingkong", "icon_slider", "gongge", "huichang",
     "coupon", "bottomfloat", "poplayer", "floatbar", "marketing_card", "brand_banner",
-    "rank", "billboard", "wind_vane", "bigsales", "newbox"];
+    "rank", "billboard", "wind_vane", "bigsales", "newbox", "icon_convert_slide",
+    "slider_icons", "banner", "activity", "promotion", "subsidy", "festival", "venue"];
   function isJunkSection(sec) {
     var bc = String((sec && sec.sectionBizCode) || "").toLowerCase();
     if (!bc || bc === "categorytab" || bc.indexOf("searchbar") >= 0) return false;
     // product feed / pagination sections: always keep
     if (/guess|feed|recommend|waterfall|stream|goods|product|item_list|itemlist/.test(bc)) return false;
+    var tpl = String((sec.template && sec.template.name) || "").toLowerCase();
+    if (/wind_vane|rank_card|billboard|feedback_collection|kingkong|coupon/.test(tpl)) return true;
     return JUNK_BIZ.some(function (j) { return bc.indexOf(j) >= 0; }) ||
       bc.indexOf("ad_") === 0 || bc.slice(-3) === "_ad";
   }
   function cleanTabs(sec) {
     var tabs = sec && sec.content && sec.content.tabs;
     if (!tabs || typeof tabs !== "object") return false;
+    if (Array.isArray(tabs)) {
+      var keptA = tabs.filter(function (tb) {
+        return String((tb && tb.tabId) || "").toLowerCase() === "recommend" ||
+          String((tb && tb.text) || "").trim() === "推荐";
+      });
+      if (keptA.length && keptA.length < tabs.length) { sec.content.tabs = keptA; return true; }
+      return false;
+    }
     var next = reindex(tabs, function (tb) {
       var tid = String((tb && tb.tabId) || "").toLowerCase();
       var txt = String((tb && tb.text) || "").trim();
@@ -68,7 +79,7 @@
       if (!Array.isArray(arr)) return;
       var kept = arr.filter(function (it) {
         var t = textOf(it, 300);
-        return t.indexOf("视频") < 0 && !/guangguang/i.test(t);
+        return t.indexOf("视频") < 0 && !/guangguang|tab[_-]?video|"video"/i.test(t);
       });
       if (kept.length !== arr.length) { holder[k] = wasStr ? JSON.stringify(kept) : kept; changed = true; }
     });
@@ -83,7 +94,7 @@
       if (k === "tabBar" && v && typeof v === "object" && v.item && typeof v.item === "object" && !Array.isArray(v.item)) {
         var next = reindex(v.item, function (it) {
           var t = textOf(it, 300);
-          return t.indexOf("视频") < 0 && !/guangguang/i.test(t);
+          return t.indexOf("视频") < 0 && !/guangguang|tab[_-]?video|"video"/i.test(t);
         });
         if (next) { v.item = next; changed = true; }
       } else if (v && typeof v === "object") {
@@ -96,7 +107,8 @@
     if (!node || depth > 12 || typeof node !== "object") return false;
     var changed = false;
     if (Array.isArray(node)) {
-      var txt = node.map(function(x){return textOf(x,120);}).join("|");
+      var isSecArr = node.some(function(x){ return x && typeof x === "object" && x.sectionBizCode; });
+      var txt = isSecArr ? "" : node.map(function(x){return textOf(x,120);}).join("|");
       if (node.length > 1 && node.length <= 12 && txt.length < 1200 && txt.indexOf("推荐") >= 0 && (txt.indexOf("国补") >= 0 || txt.indexOf("闪购") >= 0 || txt.indexOf("关注") >= 0)) {
         var kept = node.filter(function(x){ var t=textOf(x,120); return t.indexOf("推荐")>=0 && t.indexOf("国补")<0; });
         if (kept.length && kept.length < node.length) { node.length = 0; kept.forEach(function(x){node.push(x);}); return true; }
@@ -120,13 +132,38 @@
     return changed;
   }
   var POP_KEYS = ["popDatas", "popData", "pop", "pops", "floatBar", "bottomBar", "couponFloat", "poplayer", "overlays", "homePagePopDatas"];
+  function sweepSections(node, depth) {
+    if (!node || depth > 12 || typeof node !== "object") return false;
+    var changed = false;
+    if (Array.isArray(node)) {
+      var hasSec = node.some(function (x) { return x && typeof x === "object" && x.sectionBizCode; });
+      if (hasSec) {
+        var kept = [];
+        node.forEach(function (sec) {
+          var bc = String((sec && sec.sectionBizCode) || "").toLowerCase();
+          if (bc === "categorytab") { if (cleanTabs(sec)) changed = true; kept.push(sec); return; }
+          if (isJunkSection(sec)) { changed = true; return; }
+          kept.push(sec);
+        });
+        if (kept.length !== node.length) { node.length = 0; kept.forEach(function (x) { node.push(x); }); }
+      }
+      node.forEach(function (x) { if (sweepSections(x, depth + 1)) changed = true; });
+      return changed;
+    }
+    Object.keys(node).forEach(function (k) {
+      if (node[k] && typeof node[k] === "object" && sweepSections(node[k], depth + 1)) changed = true;
+    });
+    return changed;
+  }
   function cleanHome(root) {
-    if (!root || !root.data || typeof root.data !== "object") return false;
-    var changed = false, d = root.data;
+    if (!root || typeof root !== "object") return false;
+    var d = (root.data && typeof root.data === "object") ? root.data : root;
+    var changed = false;
     POP_KEYS.forEach(function (k) { if (d[k]) { delete d[k]; changed = true; } });
     if (cleanBottomTabList(d.passParams)) changed = true;
     if (cleanTabBarItems(d, 0)) changed = true;
     if (sweepTabs(d, 0)) changed = true;
+    if (sweepSections(d, 0)) changed = true;
     var conts = d.containers;
     if (!conts || typeof conts !== "object") return changed;
     Object.keys(conts).forEach(function (ck) {
@@ -163,6 +200,8 @@
   function cleanMine(root) {
     if (!root || !root.data || typeof root.data !== "object") return false;
     var changed = false, d = root.data;
+    if (cleanTabBarItems(d, 0)) changed = true;
+    if (sweepTabs(d, 0)) changed = true;
     if (Array.isArray(d.hierarchy)) {
       var nh = [];
       d.hierarchy.forEach(function (g) {
@@ -226,7 +265,15 @@
     return changed;
   }
   function handler(root) {
-    if (lower.indexOf("relationrecommend") >= 0) return cleanRelation(root);
+    if (lower.indexOf("relationrecommend") >= 0) {
+      var c1 = cleanRelation(root), c2 = cleanHome(root);
+      return c1 || c2;
+    }
+    if (lower.indexOf("shot.resources.load") >= 0) {
+      var dd = (root && root.data && typeof root.data === "object") ? root.data : root;
+      var s1 = cleanTabBarItems(dd, 0), s2 = sweepTabs(dd, 0);
+      return s1 || s2;
+    }
     if (lower.indexOf("wireless.home") >= 0 || lower.indexOf("newface") >= 0) return cleanHome(root);
     if (/mclaren|mytaobao/.test(lower)) return cleanMine(root);
     if (lower.indexOf("guangguang.redpoint") >= 0) {
