@@ -1,13 +1,8 @@
 // 抖音顶栏净化·七七自写
-// 目标：顶栏频道只留「推荐」（argument keep_follow=1 时保留「关注」）
+// 目标：顶栏频道只留「推荐、关注、中山」，其他全部屏蔽
 // 说明：大陆版抖音主 API 有证书锁定，MITM 可能吃不到；本脚本只处理能解密到的 JSON 响应。
 (function () {
-  var keepFollow = false;
-  try {
-    var arg = typeof $argument !== "undefined" ? String($argument) : "";
-    keepFollow = /(?:^|&)keep_follow=1(?:&|$)/.test(arg);
-  } catch (e) {}
-  var KEEP = keepFollow ? ["推荐", "关注"] : ["推荐"];
+  var KEEP = ["推荐", "关注", "中山"];
   var KNOWN = ["推荐","关注","直播","精选","团购","商城","热点","经验","同城","朋友","购物","短剧","游戏","音乐","美食","旅行","体育","影视","知识","小说","汽车","财经","科技","时尚","亲子","房产","动漫","小游戏","小程序","下载","课堂","公益","听抖音","看一看"];
   function nameOf(it) {
     if (!it || typeof it !== "object") return null;
