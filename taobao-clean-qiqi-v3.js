@@ -149,7 +149,7 @@
     Object.keys(conts).forEach(function (ck) {
       var c = conts[ck];
       if (!c || typeof c !== "object") return;
-      ["base"].forEach(function (br) {
+      ["base", "delta"].forEach(function (br) {
         var b = c[br];
         if (!b || typeof b !== "object") return;
         POP_KEYS.forEach(function (k) { if (b[k]) { delete b[k]; changed = true; } });
