@@ -9,6 +9,6 @@
 #!date = 2026-12-14
 
 [Script]
-generic script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/IPPurity_Qiqi.js, timeout=25, tag=入口落地查询, img-url=https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Speedtest.png
+generic script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/NodeEntry_Qiqi.js, timeout=25, tag=入口落地查询, img-url=https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Speedtest.png
 generic script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/NodeGeo_Qiqi.js, timeout=15, tag=地理位置查询, img-url=https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Speedtest.png
 generic script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/NodeUnlock_Qiqi.js, timeout=30, tag=节点解锁查询, img-url=https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Speedtest.png

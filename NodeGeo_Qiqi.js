@@ -25,6 +25,6 @@
       body = "地理位置查询失败（接口无响应或节点不通）\n节点: " + (nodeName || "当前路由（未指定节点）");
     }
     $notification.post("地理位置查询", nodeName || "", body);
-    $done();
+    $done({title: "地理位置查询", content: body});
   });
 })();

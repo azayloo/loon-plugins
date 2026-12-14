@@ -88,7 +88,7 @@ section("落地 IP", result.exit) + "\n\n" +
 detail(result.exit, result.entry, entry, exitMs) + "\n\n" +
 "节点: " + (nodeName || params.policyGroup || "当前路由（未指定节点）");
 $notification.post("入口落地查询", nodeName || "", body);
-$done();
+$done({title: "入口落地查询", content: body});
 }
 query(null, "DIRECT", function (j) { result.local = j; finish();});
 if (entry) query(entry, "DIRECT", function (j) { result.entry = j; finish();});

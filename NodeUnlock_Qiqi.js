@@ -25,7 +25,7 @@
       "\n\n节点: " + (nodeName || "当前路由（未指定节点）") +
       "\n注: 状态码粗判，不等于账号/片库一定可用";
     $notification.post("节点解锁查询", nodeName || "", body);
-    $done();
+    $done({title: "节点解锁查询", content: body});
   }
   services.forEach(function (s, i) {
     var opts = { url: s.url, timeout: 10000, headers: { "User-Agent": UA } };
