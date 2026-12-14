@@ -1,5 +1,5 @@
 #!name = 七猫小说净化·七七版
-#!desc = 去广告（开屏/信息流/激励广告SDK）、去福利界面入口（reward/withdraw/operation运营位）、精简我的页面运营入口。不碰登录、书架、搜索、章节接口。基于 fmz200/wool_scripts 七猫规则（2026-11-11）与公开广告规则集接口整理。七猫有 MitM/VPN 检测，部分页面广告可能残留；首次启用后如开屏残留，清七猫缓存再看。
+#!desc = 保守版 v2（2026-12-14）：上一版解密七猫主域名改写福利/运营接口，实机触发「网络异常提示：检测到代理」。本版去掉对七猫主域名的 MitM 解密与全部改写，七猫主域名走 DIRECT，只保留广告 SDK 域名 REJECT。代价：福利/运营入口不再靠接口拦截，可能残留；换取不触发检测、不影响登录看书。基于 fmz200/wool_scripts 七猫规则（2026-11-11）整理。
 #!author = Qiqi (rules ref fmz200)
 #!homepage = https://github.com/fmz200/wool_scripts
 #!icon = https://cdn.jsdelivr.net/gh/fmz200/wool_scripts@main/icons/apps/QiMaoNovel.png
@@ -7,23 +7,21 @@
 #!tag = 去广告
 
 [Rule]
+# 七猫自有广告域名（须排在下面 DIRECT 之前，先命中先算）
 DOMAIN,cdn-new-ad.wtzw.com,REJECT
 DOMAIN,a-remad.qm989.com,REJECT
+# 广告 SDK 域名（原改写拦截改为域名级 REJECT，不再解密）
 DOMAIN,mobads.baidu.com,REJECT
 DOMAIN-SUFFIX,gdt.qq.com,REJECT
 DOMAIN,qzs.gdtimg.com,REJECT
 DOMAIN,mobads-pre-config.cdn.bcebos.com,REJECT
 DOMAIN,pgdt.ugdtimg.com,REJECT
-
-[Rewrite]
-^https?:\/\/api-cfg\.wtzw\.com\/v\d+\/(adv|reward|operation|splash|offline-adv) reject-200
-^https?:\/\/api-bc\.wtzw\.com\/api\/v\d+\/operation reject-200
-^https?:\/\/xiaoshuo\.wtzw\.com\/api\/v\d+\/withdraw\/init reject-200
-^https?:\/\/open\.e\.kuaishou\.cn\/rest\/e\/v3\/open\/univ reject-200
-^https?:\/\/api-access\.pangolin-sdk-toutiao-b\.com\/api\/ad\/union\/sdk\/get_ads reject-200
-^https?:\/\/api-access\.(pangolin-sdk-toutiao|pangolin-sdk-toutiao1)\.com\/api\/ad reject-200
-^https?:\/\/dsp-x\.jd\.com\/adx\/sdk reject-200
-^https?:\/\/p1-lm\.adukwai\.com\/bs2\/adUnionVideo reject-200
-
-[MITM]
-hostname = api-cfg.wtzw.com, api-bc.wtzw.com, xiaoshuo.wtzw.com, open.e.kuaishou.cn, api-access.pangolin-sdk-toutiao-b.com, api-access.pangolin-sdk-toutiao.com, api-access.pangolin-sdk-toutiao1.com, dsp-x.jd.com, p1-lm.adukwai.com
+DOMAIN,open.e.kuaishou.cn,REJECT
+DOMAIN,api-access.pangolin-sdk-toutiao-b.com,REJECT
+DOMAIN,api-access.pangolin-sdk-toutiao.com,REJECT
+DOMAIN,api-access.pangolin-sdk-toutiao1.com,REJECT
+DOMAIN,dsp-x.jd.com,REJECT
+DOMAIN,p1-lm.adukwai.com,REJECT
+# 七猫主域名直连，减少服务端代理/IP 异常判定
+DOMAIN-SUFFIX,wtzw.com,DIRECT
+DOMAIN-SUFFIX,qm989.com,DIRECT
