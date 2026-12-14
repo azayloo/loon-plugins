@@ -9,4 +9,4 @@
 #!date = 2026-12-14
 
 [Script]
-generic script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/IPPurity_Qiqi.js, timeout=20, tag=节点 IP 测试, img-url=https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Speedtest.png
+generic script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@c21378e1f5b5a0a14502acd832568401459be9d8/IPPurity_Qiqi.js, timeout=20, tag=节点 IP 测试, img-url=https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Speedtest.png
