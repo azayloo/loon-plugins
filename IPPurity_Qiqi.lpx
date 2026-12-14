@@ -1,0 +1,12 @@
+#!name = IP 纯净度测试
+#!desc = 点一下测当前出口 IP 纯净度：IP、归属地、ISP/ASN、机房/代理判定与评分，结果弹通知。数据源 ip-api.com。七七自建。
+#!author = 七七
+#!icon = https://raw.githubusercontent.com/luestr/IconResource/main/App_icon/120px/TikTok.png
+#!tag = 工具, IP, 纯净度
+#!system = iOS,iPadOS,macOS
+#!loon_version = 3.5.1(983)
+#!homepage = https://github.com/azayloo/loon-plugins
+#!date = 2026-12-14
+
+[Script]
+generic script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/IPPurity_Qiqi.js, timeout=15, tag=IP 纯净度测试, img-url=https://raw.githubusercontent.com/luestr/IconResource/main/App_icon/120px/TikTok.png
