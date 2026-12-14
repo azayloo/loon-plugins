@@ -1,0 +1,7 @@
+# TikTok 去广告规则（七七整理）
+# 远程规则列表不带策略，引用时策略选 REJECT
+DOMAIN-SUFFIX,ads.tiktok.com
+DOMAIN-SUFFIX,ads-sg.tiktok.com
+DOMAIN-SUFFIX,analytics.tiktok.com
+DOMAIN,app-analytics-services.com
+DOMAIN-SUFFIX,log.byteoversea.com
