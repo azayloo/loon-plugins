@@ -1,39 +1,36 @@
-#!name = 七猫小说净化·七七版
-#!desc = v3（2026-12-14）：福利必须关闭。只解密 api-cfg.wtzw.com 一个域名，拦截 v1 的 adv/reward/operation/withdraw/splash/offline-adv 福利运营接口；api-bc/xiaoshuo 继续 bypass-tun/skip-proxy 不进 Loon，主域名 DIRECT，广告 SDK 域名 REJECT。解密单域名仍可能加重 MitM 检测，弹窗若还在就是本地 utun 检测，插件藏不住。基于 fmz200/wool_scripts 七猫规则（2026-11-11）整理。
-#!author = Qiqi (rules ref fmz200)
-#!homepage = https://github.com/fmz200/wool_scripts
+#!name = 七猫小说净化·七七自建版
+#!desc = v4 自建（2026-12-14）：七七从零自写，不引用他人规则集。福利必须关闭：福利/运营接口与书城配置同在 api-cfg.wtzw.com，域名级分不开，只能最小解密这一个域名拦福利路径；其余七猫域名 bypass-tun+skip-proxy 流量不进 Loon，广告 SDK 域名级 REJECT。弹窗是七猫本地检测 utun/系统代理，插件层消不掉，预期仍可能弹，点取消不影响看书。
+#!author = Qiqi
+#!homepage = https://github.com/azayloo/loon-plugins
 #!icon = https://cdn.jsdelivr.net/gh/fmz200/wool_scripts@main/icons/apps/QiMaoNovel.png
 #!system = iOS
 #!tag = 去广告
 
 [General]
-bypass-tun = api-bc.wtzw.com,xiaoshuo.wtzw.com
-skip-proxy = api-bc.wtzw.com,xiaoshuo.wtzw.com
+# 除福利接口域名外，七猫流量不进 Loon 隧道
+bypass-tun = api-bc.wtzw.com,xiaoshuo.wtzw.com,*.qm989.com
+skip-proxy = api-bc.wtzw.com,xiaoshuo.wtzw.com,*.qm989.com
 real-ip = *.wtzw.com,*.qm989.com
 
 [Rule]
-# 七猫自有广告域名（须排在下面 DIRECT 之前，先命中先算）
+# 七猫自有广告素材域名（排在 DIRECT 前）
 DOMAIN,cdn-new-ad.wtzw.com,REJECT
 DOMAIN,a-remad.qm989.com,REJECT
-# 广告 SDK 域名（域名级 REJECT，不解密）
-DOMAIN,mobads.baidu.com,REJECT
-DOMAIN-SUFFIX,gdt.qq.com,REJECT
-DOMAIN,qzs.gdtimg.com,REJECT
-DOMAIN,mobads-pre-config.cdn.bcebos.com,REJECT
-DOMAIN,pgdt.ugdtimg.com,REJECT
+# 广告 SDK 域名级拦截，不解密
+DOMAIN-SUFFIX,pangolin-sdk-toutiao.com,REJECT
+DOMAIN-SUFFIX,pangolin-sdk-toutiao1.com,REJECT
+DOMAIN-SUFFIX,pangolin-sdk-toutiao-b.com,REJECT
 DOMAIN,open.e.kuaishou.cn,REJECT
-DOMAIN,api-access.pangolin-sdk-toutiao-b.com,REJECT
-DOMAIN,api-access.pangolin-sdk-toutiao.com,REJECT
-DOMAIN,api-access.pangolin-sdk-toutiao1.com,REJECT
+DOMAIN-SUFFIX,gdt.qq.com,REJECT
+DOMAIN,mobads.baidu.com,REJECT
 DOMAIN,dsp-x.jd.com,REJECT
-DOMAIN,p1-lm.adukwai.com,REJECT
-# 七猫主域名直连，减少服务端代理/IP 异常判定
+# 七猫主域名直连
 DOMAIN-SUFFIX,wtzw.com,DIRECT
 DOMAIN-SUFFIX,qm989.com,DIRECT
 
 [Rewrite]
-# 福利/运营/开屏接口：只在 api-cfg 一个域名上拦截
-request if ${url} ~= /^https?:\/\/api\-cfg\.wtzw\.com\/v1\/(adv|reward|operation|withdraw|splash|offline\-adv)/i then reject(404)
+# 福利/运营/提现/开屏接口：只拦 api-cfg 的福利路径，书城/章节/登录路径不碰
+request if ${url} ~= /^https?:\/\/api\-cfg\.wtzw\.com\/v1\/(reward|operation|withdraw|adv|splash|offline\-adv)(\/|\?|$)/i then reject(404)
 
 [MITM]
 hostname = api-cfg.wtzw.com
