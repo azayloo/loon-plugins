@@ -1,0 +1,27 @@
+#!name = X 净化（网页版）
+#!desc = 去掉 X 网页版（Safari 打开 x.com 或添加到主屏幕）首页信息流的推广帖和广告轮播，可选隐藏「推荐关注」和私信提示模块，并拦截 X 广告/统计域名。注意：原生 X App 证书锁定，代理层改不了它的广告和底栏，本插件只对网页版生效。时间线脚本引用 devchristian1337 原作。
+#!openUrl = https://loon-plugins.vercel.app/plugins/x
+#!author = Qiqi（脚本：devchristian1337）
+#!tag = X, Twitter, 去广告
+#!system = iOS,iPadOS,macOS
+#!loon_version = 3.3.4(898)
+#!homepage = https://github.com/azayloo/loon-plugins
+#!icon = https://cdn.jsdelivr.net/gh/devchristian1337/loon-plugins@main/App-Icons/x.png
+#!date = 2026-12-14
+
+[Argument]
+remove_promoted = switch,true,tag=去掉推广帖,desc=去掉信息流里标记为推广的帖子，包括对话模块里的推广项
+remove_ad_carousels = switch,true,tag=去掉广告轮播,desc=去掉信息流的轮播模块，X 多卡广告用的就是这个格式
+remove_who_to_follow = switch,true,tag=隐藏推荐关注,desc=去掉信息流里的「推荐关注」模块
+remove_message_prompt = switch,true,tag=隐藏私信提示,desc=去掉信息流里的私信提示和收件箱模块
+debug = switch,false,tag=调试日志,desc=在 Loon 脚本日志里记录每条信息流响应去掉了多少条
+
+[Rule]
+DOMAIN,analytics.twitter.com,REJECT
+DOMAIN,static.ads-twitter.com,REJECT
+
+[Script]
+http-response ^https:\/\/x\.com\/(i\/api\/)?graphql\/[^/]+\/(HomeTimeline|HomeLatestTimeline) script-path=https://cdn.jsdelivr.net/gh/devchristian1337/loon-plugins@main/Scripts/X/x-adblock.js,requires-body=true,binary-body-mode=false,timeout=10,argument=[{remove_promoted},{remove_ad_carousels},{remove_who_to_follow},{remove_message_prompt},{debug}],tag=X 网页版去广告
+
+[Mitm]
+hostname = x.com
