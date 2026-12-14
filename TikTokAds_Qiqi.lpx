@@ -1,0 +1,16 @@
+#!name = TikTok 去广告
+#!desc = 拦截 TikTok 广告与数据上报域名，不影响刷视频和登录。七七自建。
+#!author = 七七
+#!icon = https://raw.githubusercontent.com/luestr/IconResource/main/App_icon/120px/TikTok.png
+#!tag = TikTok, 去广告
+#!system = iOS,iPadOS,macOS
+#!loon_version = 3.5.1(983)
+#!homepage = https://github.com/azayloo/loon-plugins
+#!date = 2026-12-14
+
+[Rule]
+DOMAIN-SUFFIX,ads.tiktok.com,REJECT
+DOMAIN-SUFFIX,ads-sg.tiktok.com,REJECT
+DOMAIN-SUFFIX,analytics.tiktok.com,REJECT
+DOMAIN,app-analytics-services.com,REJECT
+DOMAIN-SUFFIX,log.byteoversea.com,REJECT
