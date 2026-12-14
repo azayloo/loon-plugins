@@ -1,0 +1,29 @@
+#!name = 七猫小说净化·七七版
+#!desc = 去广告（开屏/信息流/激励广告SDK）、去福利界面入口（reward/withdraw/operation运营位）、精简我的页面运营入口。不碰登录、书架、搜索、章节接口。基于 fmz200/wool_scripts 七猫规则（2026-11-11）与公开广告规则集接口整理。七猫有 MitM/VPN 检测，部分页面广告可能残留；首次启用后如开屏残留，清七猫缓存再看。
+#!author = Qiqi (rules ref fmz200)
+#!homepage = https://github.com/fmz200/wool_scripts
+#!icon = https://cdn.jsdelivr.net/gh/fmz200/wool_scripts@main/icons/apps/QiMaoNovel.png
+#!system = iOS
+#!tag = 去广告
+
+[Rule]
+DOMAIN,cdn-new-ad.wtzw.com,REJECT
+DOMAIN,a-remad.qm989.com,REJECT
+DOMAIN,mobads.baidu.com,REJECT
+DOMAIN-SUFFIX,gdt.qq.com,REJECT
+DOMAIN,qzs.gdtimg.com,REJECT
+DOMAIN,mobads-pre-config.cdn.bcebos.com,REJECT
+DOMAIN,pgdt.ugdtimg.com,REJECT
+
+[Rewrite]
+^https?:\/\/api-cfg\.wtzw\.com\/v\d+\/(adv|reward|operation|splash|offline-adv) reject-200
+^https?:\/\/api-bc\.wtzw\.com\/api\/v\d+\/operation reject-200
+^https?:\/\/xiaoshuo\.wtzw\.com\/api\/v\d+\/withdraw\/init reject-200
+^https?:\/\/open\.e\.kuaishou\.cn\/rest\/e\/v3\/open\/univ reject-200
+^https?:\/\/api-access\.pangolin-sdk-toutiao-b\.com\/api\/ad\/union\/sdk\/get_ads reject-200
+^https?:\/\/api-access\.(pangolin-sdk-toutiao|pangolin-sdk-toutiao1)\.com\/api\/ad reject-200
+^https?:\/\/dsp-x\.jd\.com\/adx\/sdk reject-200
+^https?:\/\/p1-lm\.adukwai\.com\/bs2\/adUnionVideo reject-200
+
+[MITM]
+hostname = api-cfg.wtzw.com, api-bc.wtzw.com, xiaoshuo.wtzw.com, open.e.kuaishou.cn, api-access.pangolin-sdk-toutiao-b.com, api-access.pangolin-sdk-toutiao.com, api-access.pangolin-sdk-toutiao1.com, dsp-x.jd.com, p1-lm.adukwai.com
