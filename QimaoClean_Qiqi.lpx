@@ -1,10 +1,15 @@
 #!name = 七猫小说净化·七七版
-#!desc = 保守版 v2（2026-12-14）：上一版解密七猫主域名改写福利/运营接口，实机触发「网络异常提示：检测到代理」。本版去掉对七猫主域名的 MitM 解密与全部改写，七猫主域名走 DIRECT，只保留广告 SDK 域名 REJECT。代价：福利/运营入口不再靠接口拦截，可能残留；换取不触发检测、不影响登录看书。基于 fmz200/wool_scripts 七猫规则（2026-11-11）整理。
+#!desc = 保守版 v2（2026-12-14）：弹窗装插件前就有，是七猫检测 Loon 本身。本版去掉对七猫主域名的 MitM 解密与全部改写，主接口域名 bypass-tun/skip-proxy 不进 Loon、主域名 DIRECT，只保留广告 SDK 域名 REJECT，尽量让弹窗消失。代价：福利/运营入口不再靠接口拦截，可能残留。本地 utun 状态插件藏不住，若仍弹窗只能关 Loon。基于 fmz200/wool_scripts 七猫规则（2026-11-11）整理。
 #!author = Qiqi (rules ref fmz200)
 #!homepage = https://github.com/fmz200/wool_scripts
 #!icon = https://cdn.jsdelivr.net/gh/fmz200/wool_scripts@main/icons/apps/QiMaoNovel.png
 #!system = iOS
 #!tag = 去广告
+
+[General]
+bypass-tun = api-cfg.wtzw.com,api-bc.wtzw.com,xiaoshuo.wtzw.com
+skip-proxy = api-cfg.wtzw.com,api-bc.wtzw.com,xiaoshuo.wtzw.com
+real-ip = *.wtzw.com,*.qm989.com
 
 [Rule]
 # 七猫自有广告域名（须排在下面 DIRECT 之前，先命中先算）
