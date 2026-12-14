@@ -1,5 +1,5 @@
 #!name = 七猫小说净化·七七版
-#!desc = 保守版 v2（2026-12-14）：弹窗装插件前就有，是七猫检测 Loon 本身。本版去掉对七猫主域名的 MitM 解密与全部改写，主接口域名 bypass-tun/skip-proxy 不进 Loon、主域名 DIRECT，只保留广告 SDK 域名 REJECT，尽量让弹窗消失。代价：福利/运营入口不再靠接口拦截，可能残留。本地 utun 状态插件藏不住，若仍弹窗只能关 Loon。基于 fmz200/wool_scripts 七猫规则（2026-11-11）整理。
+#!desc = v3（2026-12-14）：福利必须关闭。只解密 api-cfg.wtzw.com 一个域名，拦截 v1 的 adv/reward/operation/withdraw/splash/offline-adv 福利运营接口；api-bc/xiaoshuo 继续 bypass-tun/skip-proxy 不进 Loon，主域名 DIRECT，广告 SDK 域名 REJECT。解密单域名仍可能加重 MitM 检测，弹窗若还在就是本地 utun 检测，插件藏不住。基于 fmz200/wool_scripts 七猫规则（2026-11-11）整理。
 #!author = Qiqi (rules ref fmz200)
 #!homepage = https://github.com/fmz200/wool_scripts
 #!icon = https://cdn.jsdelivr.net/gh/fmz200/wool_scripts@main/icons/apps/QiMaoNovel.png
@@ -7,15 +7,15 @@
 #!tag = 去广告
 
 [General]
-bypass-tun = api-cfg.wtzw.com,api-bc.wtzw.com,xiaoshuo.wtzw.com
-skip-proxy = api-cfg.wtzw.com,api-bc.wtzw.com,xiaoshuo.wtzw.com
+bypass-tun = api-bc.wtzw.com,xiaoshuo.wtzw.com
+skip-proxy = api-bc.wtzw.com,xiaoshuo.wtzw.com
 real-ip = *.wtzw.com,*.qm989.com
 
 [Rule]
 # 七猫自有广告域名（须排在下面 DIRECT 之前，先命中先算）
 DOMAIN,cdn-new-ad.wtzw.com,REJECT
 DOMAIN,a-remad.qm989.com,REJECT
-# 广告 SDK 域名（原改写拦截改为域名级 REJECT，不再解密）
+# 广告 SDK 域名（域名级 REJECT，不解密）
 DOMAIN,mobads.baidu.com,REJECT
 DOMAIN-SUFFIX,gdt.qq.com,REJECT
 DOMAIN,qzs.gdtimg.com,REJECT
@@ -30,3 +30,10 @@ DOMAIN,p1-lm.adukwai.com,REJECT
 # 七猫主域名直连，减少服务端代理/IP 异常判定
 DOMAIN-SUFFIX,wtzw.com,DIRECT
 DOMAIN-SUFFIX,qm989.com,DIRECT
+
+[Rewrite]
+# 福利/运营/开屏接口：只在 api-cfg 一个域名上拦截
+request if ${url} ~= /^https?:\/\/api\-cfg\.wtzw\.com\/v1\/(adv|reward|operation|withdraw|splash|offline\-adv)/i then reject(404)
+
+[MITM]
+hostname = api-cfg.wtzw.com
