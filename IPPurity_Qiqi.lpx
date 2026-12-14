@@ -1,5 +1,5 @@
 #!name = 节点 IP 测试
-#!desc = 入口落地查询详细版：本机 IP、入口、落地 IP、节点名，及落地 ASN/ISP/机房住宅/代理标记/纯净度扣分/中转判断/延迟/时区经纬度。从节点页运行可带入节点信息。数据源 ip-api.com。七七自建。
+#!desc = 节点检测综合：入口落地查询（含纯净度详细）、地理位置查询、节点解锁查询。功能参考可莉「节点检测工具」，脚本七七自写。从节点页长按运行。数据源 ip-api.com。
 #!author = 七七
 #!icon = https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Speedtest.png
 #!tag = 工具, IP, 节点测试
@@ -9,4 +9,6 @@
 #!date = 2026-12-14
 
 [Script]
-generic script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/IPPurity_Qiqi.js, timeout=25, tag=节点 IP 测试, img-url=https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Speedtest.png
+generic script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/IPPurity_Qiqi.js, timeout=25, tag=入口落地查询, img-url=https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Speedtest.png
+generic script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/NodeGeo_Qiqi.js, timeout=15, tag=地理位置查询, img-url=https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Speedtest.png
+generic script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/NodeUnlock_Qiqi.js, timeout=30, tag=节点解锁查询, img-url=https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Speedtest.png
