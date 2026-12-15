@@ -1,5 +1,5 @@
 #!name = 腾讯视频净化·七七版
-#!desc = 整个界面简洁：底栏只留首页/会员专区/个人中心，去开屏/前贴/中插/暂停广告、首页信息流广告、个人中心广告与更多功能。脚本基于 Hey-sayiwanna v1.21（适配 iPhone 9.05.00），首次启用请先关旧净化插件、卸载重装腾讯视频清缓存，MITM 证书需信任并开启屏蔽 QUIC。
+#!desc = 最新版 v1.31（支持腾讯视频 9.04.90，9.04.66 及以前底栏只留首页/会员/我的，需冷启动两次）：去开屏/前贴/暂停广告、首页信息流广告，精简详情页和个人中心。脚本 Hey-sayiwanna v1.31，引用走 jsDelivr 镜像。MITM 证书需信任并开启屏蔽 QUIC；同类净化插件只开这一个。
 #!author = Qiqi (script by Hey-sayiwanna)
 #!icon = https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/8e/bf/e0/8ebfe099-7235-39be-4444-909647de4d93/AppIcon-0-0-1x_U007epad-0-1-0-0-sRGB-85-220.png/512x512bb.jpg
 #!homepage = https://github.com/Hey-sayiwanna/Surge-Modules
@@ -33,9 +33,9 @@ DOMAIN,pgdt.gtimg.cn,REJECT
 DOMAIN,vi.bls.mdt.qq.com,REJECT
 
 [Script]
-http-request ^https?:\/\/i\.video\.qq\.com\/(?:\?.*)?$ script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TencentVideo/Txvideoad.surge.v1.21.js, requires-body=true, binary-body-mode=true, timeout=10, argument="cut_tabs=1&drop_more=1", tag=腾讯视频请求净化
-http-response ^https?:\/\/(?:i\.video\.qq\.com\/|iacc\.qq\.com\/|config\.ab\.qq\.com\/tab\/GetTabRemoteConfig)(?:\?.*)?$ script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TencentVideo/Txvideoad.surge.v1.21.js, requires-body=true, binary-body-mode=true, timeout=10, argument="cut_tabs=1&drop_more=1", tag=腾讯视频界面净化
-http-response ^https:\/\/rdelivery\.qq\.com\/v1\/sdkconfig\/get(?:\?.*)?$ script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TencentVideo/Txvideoad.surge.v1.21.js, requires-body=true, timeout=10, argument="cut_tabs=1&drop_more=1", tag=腾讯视频广告配置净化
+http-request ^https?:\/\/i\.video\.qq\.com\/(?:\?.*)?$ script-path=https://cdn.jsdelivr.net/gh/Hey-sayiwanna/Surge-Modules@main/TencentVideo/Txvideoad.surge.v1.31.js, requires-body=true, binary-body-mode=true, timeout=10, argument="tabbar=自动", tag=腾讯视频请求净化
+http-response ^https?:\/\/(?:i\.video\.qq\.com\/|iacc\.qq\.com\/|config\.ab\.qq\.com\/tab\/GetTabRemoteConfig)(?:\?.*)?$ script-path=https://cdn.jsdelivr.net/gh/Hey-sayiwanna/Surge-Modules@main/TencentVideo/Txvideoad.surge.v1.31.js, requires-body=true, binary-body-mode=true, timeout=10, argument="tabbar=自动", tag=腾讯视频界面净化
+http-response ^https:\/\/rdelivery\.qq\.com\/v1\/sdkconfig\/get(?:\?.*)?$ script-path=https://cdn.jsdelivr.net/gh/Hey-sayiwanna/Surge-Modules@main/TencentVideo/Txvideoad.surge.v1.31.js, requires-body=true, timeout=10, argument="tabbar=自动", tag=腾讯视频广告配置净化
 
 [Mitm]
 hostname = i.video.qq.com, iacc.qq.com, config.ab.qq.com, rdelivery.qq.com
