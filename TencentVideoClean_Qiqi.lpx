@@ -1,5 +1,5 @@
 #!name = 腾讯视频净化·七七版
-#!desc = 按 MaYIHEI txvideo.lpx 自建最新版（转自 ZenmoFeiShi/Qx TxvideoAD.snippet 2026-10-27）：去除开屏广告、视频播放前广告、底部多余 Tab 栏、我的页面美化、我的界面顶部广告。脚本与图标改 jsDelivr 镜像（raw 手机拉不到），补 HTTPDNS 与 QUIC 拦截。生效前提：MITM 证书已安装并信任、屏蔽 QUIC 开；本地规则不得 REJECT iacc.qq.com、不得把腾讯 HTTPDNS(119.29.29.0/24)设 DIRECT（本地规则优先于插件）；同类净化插件只开这一个。腾讯视频 9.04.66 底栏可变三格（首页/会员专区/个人中心），需冷启动两次。
+#!desc = 按 MaYIHEI txvideo.lpx 自建最新版（转自 ZenmoFeiShi/Qx TxvideoAD.snippet 2026-10-27）：去除开屏广告、视频播放前广告、底部多余 Tab 栏、我的页面美化、我的界面顶部广告。脚本与图标改 jsDelivr 镜像（raw 手机拉不到），补 HTTPDNS 与 QUIC 拦截。生效前提：MITM 证书已安装并信任且与当前配置 ca-p12 是同一张（证书名/日期须一致，导入旧配置后须在 Loon 里重新安装证书并开完全信任，否则脚本不跑、只有 REJECT 生效）、屏蔽 QUIC 开；本地规则不得 REJECT iacc.qq.com、不得把腾讯 HTTPDNS(119.29.29.0/24)设 DIRECT（本地规则优先于插件）；同类净化插件只开这一个。腾讯视频 9.04.66 底栏可变三格（首页/会员专区/个人中心），需冷启动两次。
 #!author = Qiqi (based on MaYIHEI/ZenmoFeiShi)
 #!homepage = https://github.com/ZenmoFeiShi/Qx
 #!icon = https://cdn.jsdelivr.net/gh/MaYIHEI/pin@main/app/tenvideo.png
