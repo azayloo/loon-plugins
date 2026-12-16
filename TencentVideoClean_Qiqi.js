@@ -1,4 +1,4 @@
-// txclean-v20261216-self19
+// txclean-v20261216-adall20
 // 腾讯视频净化·七七自建版（学爱奇艺净化思路：按接口分工、白名单保留、首模块轮播整删）
 // 与爱奇艺差异：腾讯是 trpc 二进制+缓存增量+登录个性化页，故加缓存标识删除逼全量下发
 // 映射:bodyBytes ↔ binary_body_mode 下的 Uint8Array body
@@ -37,6 +37,8 @@ var $done = function (r) {
     "/trpc.business_feeds.video_ad_ssp_feeds.ServerAdFeedsVideo/GetPersonalCenterAdData"
   ];
   const CORE_FUNC = /(login|logout|pay|order|playinfo|getvideoinfo|videourl|drm|license|checktime|iaptype)/i;
+  const AD_FUNC_RE = /(ad_ssp|ssp_|slotad|feedad|bannerad|advert|getads|adservice|ad_service|splash|popup|pendant|kandian|promotion|promo_|reward_ad|carousel|banner|focuspic|focus_pic|rotation|toprecommend|top_recommend|personal.*ad|ad.*personal|[_./]ad[_./]|[_./]ads[_./]|creative.*slot|slot.*creative)/i;
+  function isAdFunc(f){ return !!f && !CORE_FUNC.test(f) && (BLOCK_FUNCS.indexOf(f)>=0 || AD_FUNC_RE.test(f)); }
   const JCE_TEEN_CONFIG = 89738;
   const JCE_PLAY_TIPS = 126577;
   const JCE_ROLL_ADS = [129278, 130273];
@@ -639,6 +641,7 @@ var $done = function (r) {
     if (total !== e - s || s + 16 + hl > e) return null;
     const rfunc = frameFunc(u8, s + 16, s + 16 + hl);
     if (rfunc && CORE_FUNC.test(rfunc)) return null;
+    if (isAdFunc(rfunc)) { const out = u8.slice(s, s + 16 + hl); put32(out, 4, out.length); return out; }
     indexMarkers(u8, s + 16 + hl, e);
     const body = transform(u8, s + 16 + hl, e);
     if (!body) return null;
@@ -760,7 +763,7 @@ var $done = function (r) {
     const hd = parse(u8, fr.hs, fr.he), fn = hd && hd.find(x => x.f === 7 && x.w === 2);
     const func = fn ? ascii(u8, fn.vs, fn.e) : null;
     if (!func) return null;
-    if (BLOCK_FUNCS.indexOf(func) >= 0 || (!CORE_FUNC.test(func) && /(carousel|banner|focuspic|focus_pic|rotation|toprecommend|top_recommend|ad_ssp|slotad|feedad|bannerad|advert|getads|adservice|ad_service|personal.*ad|ad.*personal)/i.test(func))) {
+    if (isAdFunc(func)) {
       const nb = utf8(func.slice(func.lastIndexOf("/") + 1)), out = u8.slice();
       for (let p = fr.hs; (p = find(out, nb, p, fr.he)) >= 0; p += nb.length) out[p] = out[p] === 0x58 ? 0x59 : 0x58;
       return gz ? gzip(out) : out;
@@ -1046,7 +1049,7 @@ var $done = function (r) {
             if (!v || typeof v !== "object") return;
             for (const k in v) {
               if (k === "tab_gray" && v[k] === true) { v[k] = false; ch = true; }
-              else if (/(^|_)(ad|splash|popup|banner|carousel|promotion|pendant)(_|$)/i.test(k) && (v[k] === true || v[k] === 1 || v[k] === "1")) { v[k] = typeof v[k] === "boolean" ? false : 0; ch = true; }
+              else if (/(^|_)(ad|ads|splash|popup|banner|carousel|promotion|promo|pendant|kandian|reward|creative|slot)(_|$)/i.test(k) && (v[k] === true || v[k] === 1 || v[k] === "1")) { v[k] = typeof v[k] === "boolean" ? false : 0; ch = true; }
               else walk(v[k]);
             }
           };
