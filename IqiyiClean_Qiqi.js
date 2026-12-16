@@ -1,4 +1,4 @@
-// 爱奇艺净化·七七自写 v20261216 iqclean-v20261216-bottomdrop
+// 爱奇艺净化·七七自写 v20261216 iqclean-v20261216-bottomany
 // 目标：去开屏/大屏推荐/信息流广告，底栏只留首页/会员/我的。保播放/登录/搜索。
 const url = $request.url;
 let body = $response.body;

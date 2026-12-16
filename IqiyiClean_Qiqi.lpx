@@ -39,7 +39,7 @@ response if ${url} ~= /^https?:\/\/comment-card\.iqiyi\.com\/views_comment\/3\.0
 response if ${url} ~= /^https?:\/\/iface2\.iqiyi\.com\/aggregate\/3\.0\/getMyMenus\?/i then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/IqiyiClean_Qiqi.js") with tag="爱奇艺我的页面菜单", timeout=60, requires_body=true
 response if ${url} ~= /^https?:\/\/iface2\.iqiyi\.com\/control\/3\.0\/init_proxy\?/i then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/IqiyiClean_Qiqi.js") with tag="爱奇艺首页左上角天气", timeout=60, requires_body=true
 response if ${url} ~= /^https?:\/\/iface2\.iqiyi\.com\/fusion\/3\.0\/common_switch\?/i then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/IqiyiClean_Qiqi.js") with tag="爱奇艺通用控制", timeout=60, requires_body=true
-response if ${url} ~= /^https?:\/\/iface2\.iqiyi\.com\/views\/3\.0\/(bottom_theme|home_top_menu)\?/i then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/IqiyiClean_Qiqi.js") with tag="爱奇艺底部tab、顶部tab", timeout=60, requires_body=true
+response if ${url} ~= /^https?:\/\/[^\/]*\.iqiyi\.com\/[^?]*\/(bottom_theme|home_top_menu)/i then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/IqiyiClean_Qiqi.js") with tag="爱奇艺底部tab、顶部tab", timeout=60, requires_body=true
 response if ${url} ~= /^https?:\/\/search\.video\.iqiyi\.com\/q\?/i then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/IqiyiClean_Qiqi.js") with tag="爱奇艺搜索框填充词", timeout=60, requires_body=true
 response if ${url} ~= /^https?:\/\/(kjp|t7z)\.cupid\.iqiyi\.com\/mixer\?/i then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/IqiyiClean_Qiqi.js") with tag="爱奇艺开屏广告", timeout=60, requires_body=true
 
