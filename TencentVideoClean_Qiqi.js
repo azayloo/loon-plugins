@@ -1,4 +1,4 @@
-// txclean-v20261216-carousel16
+// txclean-v20261216-login17
 // Loon 兼容层 + 原样拼接 ZenmoFeiShi/Qx Txvideoad.js(QX 专用)
 // 映射:bodyBytes ↔ binary_body_mode 下的 Uint8Array body
 (function ($loonRequest, $loonResponse, $loonDone) {
@@ -442,6 +442,67 @@ var $done = function (r) {
     const nv = rebuild(b, v.vs, v.e, vf, edits);
     return lenField(x.f, concat([b.subarray(x.vs, v.s), lenField(2, nv), b.subarray(v.e, x.e)]));
   }
+  function jsonAdObj(o) {
+    if (!o || typeof o !== "object" || Array.isArray(o)) return false;
+    const ks = Object.keys(o);
+    const str = JSON.stringify(o);
+    if (ks.some(k => /^(is_?ad|ad_?info|adInfo|advertiser|creative_?id|creativeId|sponsored)$/i.test(k)) && o[ks.find(k => /^(is_?ad|isAd)$/i.test(k))] !== false && o[ks.find(k => /^(is_?ad|isAd)$/i.test(k))] !== 0) return true;
+    const title = o.title || o.name || o.text || "";
+    if (OP_TITLES.indexOf(title) >= 0) return true;
+    if (/(^|["：:])广告(["，,]|$)/.test(str) && /(了解详情|立即下载|点击查看更多|广告创意)/.test(str)) return true;
+    if (o.ad_label === "广告" || o.adLabel === "广告" || o.label === "广告") return true;
+    return false;
+  }
+  function jsonCleanVal(o, depth) {
+    if (depth > 24 || !o || typeof o !== "object") return [o, false];
+    let changed = false;
+    if (Array.isArray(o)) {
+      const out = [];
+      for (const v of o) {
+        if (jsonAdObj(v)) { changed = true; continue; }
+        const r = jsonCleanVal(v, depth + 1);
+        if (r[1]) changed = true;
+        out.push(r[0]);
+      }
+      return [out, changed];
+    }
+    const out = {};
+    for (const k in o) {
+      const v = o[k];
+      if (/^(ad_?info|adInfo|advertiser|ad_?label|adLabel)$/i.test(k) && (v === "广告" || (v && typeof v === "object"))) { changed = true; continue; }
+      const r = jsonCleanVal(v, depth + 1);
+      if (r[1]) changed = true;
+      out[k] = r[0];
+    }
+    return [out, changed];
+  }
+  function jsonLeafClean(b, x) {
+    const t = text(b, x.vs, x.e);
+    if (!t) return null;
+    const tt = t.trim();
+    if (tt[0] !== "{" && tt[0] !== "[") return null;
+    let o;
+    try { o = JSON.parse(tt); } catch (err) { return null; }
+    if (jsonAdObj(o)) return DROP;
+    const r = jsonCleanVal(o, 0);
+    if (!r[1]) return null;
+    return lenField(x.f, utf8(JSON.stringify(r[0])));
+  }
+  function slideClean(b, x, kids) {
+    const byField = {};
+    for (const k of kids) if (k.w === 2) (byField[k.f] = byField[k.f] || []).push(k);
+    for (const f in byField) {
+      const slides = byField[f];
+      if (slides.length < 3) continue;
+      const adSlides = slides.filter(k => hasAdLabel(b, k.vs, k.e) && find(b, utf8("更新至"), k.vs, k.e) < 0 && !KEEP_TITLES.some(t => find(b, utf8(t), k.vs, k.e) >= 0));
+      if (!adSlides.length || adSlides.length === slides.length) continue;
+      const edits = new Map();
+      for (const k of adSlides) edits.set(k, DROP);
+      const nb = rebuild(b, x.vs, x.e, kids, edits);
+      if (nb) return lenField(x.f, nb);
+    }
+    return null;
+  }
   function clean(b, s, e, depth) {
     if (depth > 48 || !has(null, s, e)) return null;
     const fs = parse(b, s, e);
@@ -449,9 +510,13 @@ var $done = function (r) {
     const edits = new Map();
     for (const x of fs) {
       if (x.w !== 2 || x.e - x.vs < 2 || !has(null, x.vs, x.e)) continue;
+      const jl = jsonLeafClean(b, x);
+      if (jl) { edits.set(x, jl); continue; }
       const kids = parse(b, x.vs, x.e);
       if (!kids || !kids.length) continue;
       if (isAdElement(b, x, kids)) { edits.set(x, DROP); continue; }
+      const sc = slideClean(b, x, kids);
+      if (sc) { edits.set(x, sc); continue; }
       if (has("GetTabListRsp", x.vs, x.e)) {
         const t = tabFix(b, x);
         if (t) { edits.set(x, t); continue; }
@@ -497,17 +562,41 @@ var $done = function (r) {
     if (total !== u8.length || 16 + hl > total) return null;
     return { hs: 16, he: 16 + hl };
   }
+  function cleanFrame(u8, s, e) {
+    if (e - s < 16 || u8[s] !== 0x09 || u8[s + 1] !== 0x30) return null;
+    const total = u32(u8, s + 4), hl = (u8[s + 8] << 8) | u8[s + 9];
+    if (total !== e - s || s + 16 + hl > e) return null;
+    indexMarkers(u8, s + 16 + hl, e);
+    const body = transform(u8, s + 16 + hl, e);
+    if (!body) return null;
+    const out = concat([u8.subarray(s, s + 16 + hl), body]);
+    put32(out, 4, out.length);
+    return out;
+  }
   function onTrpcResponse(raw) {
     let u8 = raw, gz = false;
     if (u8[0] === 0x1f && u8[1] === 0x8b) { u8 = gunzip(u8); gz = true; }
     const fr = trpcFrame(u8);
-    if (!fr) return null;
-    indexMarkers(u8, fr.he, u8.length);
-    const body = transform(u8, fr.he, u8.length);
+    if (fr) {
+      const out = cleanFrame(u8, 0, u8.length);
+      return out ? (gz ? gzip(out) : out) : null;
+    }
+    const parts = [];
+    let p = 0, changed = false;
+    while (p + 16 <= u8.length && u8[p] === 0x09 && u8[p + 1] === 0x30) {
+      const total = u32(u8, p + 4);
+      if (total < 16 || p + total > u8.length) break;
+      const c = cleanFrame(u8, p, p + total);
+      parts.push(c || u8.subarray(p, p + total));
+      if (c) changed = true;
+      p += total;
+    }
+    if (p === u8.length && parts.length > 1) return changed ? (gz ? gzip(concat(parts)) : concat(parts)) : null;
+    indexMarkers(u8, 0, u8.length);
+    if (!has(null, 0, u8.length)) return null;
+    const body = transform(u8, 0, u8.length);
     if (!body) return null;
-    const out = concat([u8.subarray(0, fr.he), body]);
-    put32(out, 4, out.length);
-    return gz ? gzip(out) : out;
+    return gz ? gzip(body) : body;
   }
   const ID_KEYS = ["data_identifier","dataIdentifier","cache_identifier","cacheIdentifier","cache_id","cacheId","etag","eTag","identifier","data_id","dataId","page_identifier","pageIdentifier","navi_identifier","config_identifier","update_identifier","refresh_id","version_id","data_version","page_version","cache_version","navi_version"];
   const CORE_FUNC = /(login|logout|pay|order|playinfo|getvideoinfo|videourl|drm|license|checktime|iaptype)/i;
@@ -553,11 +642,24 @@ var $done = function (r) {
     let u8 = raw, gz = false;
     if (u8[0] === 0x1f && u8[1] === 0x8b) { u8 = gunzip(u8); gz = true; }
     const fr = trpcFrame(u8);
-    if (!fr) return null;
+    if (!fr) {
+      const parts = [];
+      let p = 0, changed = false;
+      while (p + 16 <= u8.length && u8[p] === 0x09 && u8[p + 1] === 0x30) {
+        const total = u32(u8, p + 4);
+        if (total < 16 || p + total > u8.length) break;
+        const c = onTrpcRequest(u8.slice(p, p + total));
+        parts.push(c || u8.subarray(p, p + total));
+        if (c) changed = true;
+        p += total;
+      }
+      if (p === u8.length && parts.length > 1 && changed) return gz ? gzip(concat(parts)) : concat(parts);
+      return null;
+    }
     const hd = parse(u8, fr.hs, fr.he), fn = hd && hd.find(x => x.f === 7 && x.w === 2);
     const func = fn ? ascii(u8, fn.vs, fn.e) : null;
     if (!func) return null;
-    if (BLOCK_FUNCS.indexOf(func) >= 0 || (!CORE_FUNC.test(func) && /(carousel|banner|focuspic|focus_pic|rotation|toprecommend|top_recommend)/i.test(func))) {
+    if (BLOCK_FUNCS.indexOf(func) >= 0 || (!CORE_FUNC.test(func) && /(carousel|banner|focuspic|focus_pic|rotation|toprecommend|top_recommend|ad_ssp|slotad|feedad|bannerad|advert|getads|adservice|ad_service|personal.*ad|ad.*personal)/i.test(func))) {
       const nb = utf8(func.slice(func.lastIndexOf("/") + 1)), out = u8.slice();
       for (let p = fr.hs; (p = find(out, nb, p, fr.he)) >= 0; p += nb.length) out[p] = out[p] === 0x58 ? 0x59 : 0x58;
       return gz ? gzip(out) : out;
@@ -833,7 +935,23 @@ var $done = function (r) {
       }
       if (host === "rdelivery.qq.com") {
         const s = typeof $response.body === "string" ? $response.body : "";
-        const o = /"tab_gray"\s*:\s*true/.test(s) ? s.replace(/("tab_gray"\s*:\s*)true/, "$1false") : null;
+        let o = null;
+        try {
+          const j = JSON.parse(s);
+          let ch = false;
+          const walk = v => {
+            if (!v || typeof v !== "object") return;
+            for (const k in v) {
+              if (k === "tab_gray" && v[k] === true) { v[k] = false; ch = true; }
+              else if (/(^|_)(ad|splash|popup|banner|carousel|promotion|pendant)(_|$)/i.test(k) && (v[k] === true || v[k] === 1 || v[k] === "1")) { v[k] = typeof v[k] === "boolean" ? false : 0; ch = true; }
+              else walk(v[k]);
+            }
+          };
+          walk(j);
+          if (ch) o = JSON.stringify(j);
+        } catch (err) {
+          o = /"tab_gray"\s*:\s*true/.test(s) ? s.replace(/("tab_gray"\s*:\s*)true/, "$1false") : null;
+        }
         $done(o ? { body: o } : {});
         return;
       }
