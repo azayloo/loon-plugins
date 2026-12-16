@@ -1,5 +1,5 @@
 #!name=腾讯视频净化·七七版
-#!desc=去除开屏广告、视频播放前广告、底部多余 Tab 栏、我的页面美化、我的界面顶部广告与运营入口（2026-12-16 修个人中心页广告位与运营模块同包时只清一半）（转自 ZenmoFeiShi/Qx TxvideoAD.snippet 2026-10-27；脚本自托管 jsDelivr 镜像；生效前提 Loon 配置页 MitM/脚本/复写三开关全开，rdelivery 补 v3/config/pull 匹配。腾讯视频 9.04.66 需冷启动两次）
+#!desc=去除开屏广告、视频播放前广告、底部多余 Tab 栏、我的页面美化、我的界面顶部广告与运营入口（2026-12-16 修个人中心页广告位与运营模块同包时只清一半）（转自 ZenmoFeiShi/Qx TxvideoAD.snippet 2026-10-27；脚本自托管 jsDelivr 镜像；生效前提 Loon 配置页 MitM/脚本/复写三开关全开，rdelivery 补 v3/config/pull 匹配。腾讯视频 9.04.66 需冷启动两次；开屏已WIFI预加载是本地缓存，须卸载重装腾讯视频清缓存后再开）
 #!author=Qiqi (based on MaYIHEI/ZenmoFeiShi)
 #!homepage=https://github.com/ZenmoFeiShi/Qx
 #!icon=https://cdn.jsdelivr.net/gh/MaYIHEI/pin@main/app/tenvideo.png

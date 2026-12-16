@@ -1,4 +1,4 @@
-// txclean-v20261216-mypage 我的页广告清理
+// txclean-v20261216-splashcache 我的页广告清理
 // Loon 兼容层 + 原样拼接 ZenmoFeiShi/Qx Txvideoad.js(QX 专用)
 // 映射:bodyBytes ↔ binary_body_mode 下的 Uint8Array body
 (function ($loonRequest, $loonResponse, $loonDone) {
