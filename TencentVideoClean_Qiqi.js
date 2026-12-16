@@ -1,4 +1,4 @@
-// txclean-v20261216-splashcache 我的页广告清理
+// txclean-v20261216-loginpc 我的页广告清理
 // Loon 兼容层 + 原样拼接 ZenmoFeiShi/Qx Txvideoad.js(QX 专用)
 // 映射:bodyBytes ↔ binary_body_mode 下的 Uint8Array body
 (function ($loonRequest, $loonResponse, $loonDone) {
@@ -18,8 +18,11 @@ var $done = function (r) {
   const TAB_CUT_WHITELIST = "0;2;4";
   const AD_ANY = ["AdResponseInfo", "InnerAdPromotionEventList", "InnerAdCommonPromotionEventActivityList", "LoadingConfig", "PreloadResourceInfo", "AdFeedInfo"];
   const DROP_MODULES = ["user_center_more_function"];
+  const OP_TITLES = ["金币中心", "游戏福利", "GOODS商城", "免费领绿钻", "免费领会员", "摸鱼免费玩", "个性装扮"];
+  const KEEP_TITLES = ["观看历史", "预约/加追", "订单资产", "专属客服", "视频VIP"];
+  let IN_PC = false;
   const AD_MODULE_IDS = ["outerPaster"];
-  const MARKERS = ["AdFeedInfo", "AdResponseInfo", "InnerAd", "LoadingConfig", "PreloadResourceInfo", "GetTabListRsp", "_ad", "teenager_popup_ctrl"].concat(DROP_MODULES);
+  const MARKERS = ["AdFeedInfo", "AdResponseInfo", "InnerAd", "LoadingConfig", "PreloadResourceInfo", "GetTabListRsp", "_ad", "teenager_popup_ctrl", "pb.AdFeed"].concat(DROP_MODULES).concat(OP_TITLES);
   const BLOCK_FUNCS = [
     "/trpc.business_splash.ad_ssp_splash.splashService/GetSplashPreload",
     "/trpc.business_splash.ad_ssp_splash.splashService/GetSplashRealtimePoll",
@@ -360,6 +363,15 @@ var $done = function (r) {
       if (id && DROP_MODULES.indexOf(id) >= 0) return true;
       if (t && id !== null && /^[a-z0-9_]+$/.test(t) && /(^ad_|_ad_|_ad$)/.test(t) && (id === "" || /\.\d+\.\d+$/.test(id))) return true;
     }
+    if (f1 && f2) {
+      const t2 = ascii(b, f2.vs, f2.e), id2 = ascii(b, f1.vs, f1.e);
+      if ((t2 && DROP_MODULES.some(m => t2.indexOf(m) >= 0)) || (id2 && DROP_MODULES.some(m => id2.indexOf(m) >= 0))) return true;
+    }
+    if (IN_PC) {
+      const hasKeep = KEEP_TITLES.some(t => find(b, utf8(t), x.vs, x.e) >= 0);
+      if (!hasKeep && has("pb.AdFeed", x.vs, x.e)) return true;
+      if (!hasKeep && OP_TITLES.some(t => has(t, x.vs, x.e))) return true;
+    }
     if ((!f1 || f1.e === f1.vs || AD_MODULE_IDS.indexOf(ascii(b, f1.vs, f1.e)) >= 0) && has("AdFeedInfo", x.vs, x.e) && adAtPath(b, kids)) return true;
     return false;
   }
@@ -433,6 +445,7 @@ var $done = function (r) {
         return rebuild(b, s, e, top, edits);
       }
     }
+    IN_PC = find(b, PC_PAGE, s, e) >= 0 || find(b, utf8("user_center"), s, e) >= 0 || OP_TITLES.filter(t => has(t, s, e)).length >= 3;
     if (find(b, PC_PAGE, s, e) >= 0) {
       const f5 = top.find(x => x.f === 5 && x.w === 2 && find(b, PC_PAGE, x.vs, x.e) >= 0);
       if (f5) {
