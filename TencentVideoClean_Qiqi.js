@@ -1,4 +1,4 @@
-// txclean-v20261216-opblock3 回退到13:18实机干净的opblock清理核心(首处data_identifier改时间戳击穿;撤全部identifier/etag置零与poll请求钩子——置零疑让服务端回默认/缓存页致整列不消失)+popup弹窗/开屏拦截+新标题我的金币到更多全清帮助反馈保留
+// txclean-v20261216-splash4 opblock3我的页清理不变+开屏防回填:api6.poll请求钩子只拦splash/popup类函数(不碰navi/标识)+JCE开屏cmd解析不通时清空body不放行(合并版开屏/JCE代码本身与本版相同,已预加载缓存须清缓存/重装一次)
 // Loon 兼容层 + 原样拼接 ZenmoFeiShi/Qx Txvideoad.js(QX 专用)
 // 映射:bodyBytes ↔ binary_body_mode 下的 Uint8Array body
 (function ($loonRequest, $loonResponse, $loonDone) {
@@ -548,14 +548,14 @@ var $done = function (r) {
     put32(out, 4, out.length);
     return gz ? gzip(out) : out;
   }
-  function onTrpcRequest(raw) {
+  function onTrpcRequest(raw, blockOnly) {
     let u8 = raw, gz = false;
     if (u8[0] === 0x1f && u8[1] === 0x8b) { u8 = gunzip(u8); gz = true; }
     const fr = trpcFrame(u8);
     if (!fr) return null;
     const hd = parse(u8, fr.hs, fr.he), fn = hd && hd.find(x => x.f === 7 && x.w === 2);
     const func = fn ? ascii(u8, fn.vs, fn.e) : null;
-    if (func && /\/getNaviPage$/.test(func) && find(u8, utf8("page_id"), fr.he, u8.length) >= 0 && (find(u8, utf8("bottom"), fr.he, u8.length) >= 0 || find(u8, utf8("personal_center"), fr.he, u8.length) >= 0 || find(u8, utf8("user_center"), fr.he, u8.length) >= 0)) {
+    if (!blockOnly && func && /\/getNaviPage$/.test(func) && find(u8, utf8("page_id"), fr.he, u8.length) >= 0 && (find(u8, utf8("bottom"), fr.he, u8.length) >= 0 || find(u8, utf8("personal_center"), fr.he, u8.length) >= 0 || find(u8, utf8("user_center"), fr.he, u8.length) >= 0)) {
       // opblock原法(首处改时间戳)扩到全部data_identifier:每页一条标识,只改首处时个人中心
       // 那条原样上送,二次冷启动服务端判无变化回小包,App渲染本地默认运营列(首次登录无缓存故干净)。
       // 只认精确键名data_identifier(前界为引号或map长度字节),不碰device_identifier/etag,不置零。
@@ -766,7 +766,8 @@ var $done = function (r) {
     jHead(inner, body.vs);
     const bl = jInt(inner, VP), bs = VP;
     if (bs + bl !== body.e) return null;
-    const nb = fix(inner, bs, bs + bl);
+    let nb = fix(inner, bs, bs + bl);
+    if (!nb && cmd === JCE_SPLASH) nb = new Uint8Array([0x0b]);
     if (!nb) return null;
     const ni = concat([inner.subarray(0, body.s), jSimpleList(1, nb), inner.subarray(body.e, m)]);
     put32(ni, 1, ni.length);
@@ -856,8 +857,8 @@ var $done = function (r) {
     const isResp = typeof $response !== "undefined" && $response !== null;
     try {
       if (!isResp) {
-        const b = host === "i.video.qq.com" ? toU8($request.bodyBytes) : null;
-        const r = b && b.length ? onTrpcRequest(b) : null;
+        const b = (host === "i.video.qq.com" || host === "api6.poll.video.qq.com") ? toU8($request.bodyBytes) : null;
+        const r = b && b.length ? onTrpcRequest(b, host === "api6.poll.video.qq.com") : null;
         $done(r ? { bodyBytes: toBuf(r) } : {});
         return;
       }
