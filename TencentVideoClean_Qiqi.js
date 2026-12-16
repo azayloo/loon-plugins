@@ -857,7 +857,7 @@ var $done = function (r) {
       const b = toU8($response.bodyBytes);
       let r = null;
       if (b && b.length) {
-        if (host === "i.video.qq.com") r = onTrpcResponse(b);
+        if (host === "i.video.qq.com" || host === "api6.poll.video.qq.com") r = onTrpcResponse(b);
         else if (host === "iacc.qq.com") r = onJce(b);
         else if (host === "config.ab.qq.com" && url.split("?")[0].endsWith("/tab/GetTabRemoteConfig")) r = onAbConfig(b);
       }
