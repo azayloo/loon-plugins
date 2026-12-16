@@ -1,4 +1,4 @@
-// txclean-v20261216-adall20
+// txclean-v20261216-nocache21
 // 腾讯视频净化·七七自建版（学爱奇艺净化思路：按接口分工、白名单保留、首模块轮播整删）
 // 与爱奇艺差异：腾讯是 trpc 二进制+缓存增量+登录个性化页，故加缓存标识删除逼全量下发
 // 映射:bodyBytes ↔ binary_body_mode 下的 Uint8Array body
@@ -6,7 +6,12 @@
 var $request = Object.assign({}, $loonRequest, { bodyBytes: $loonRequest.body });
 var $response = typeof $loonResponse === "object" && $loonResponse ? Object.assign({}, $loonResponse, { bodyBytes: $loonResponse.body }) : undefined;
 var $done = function (r) {
-  $loonDone(r && r.bodyBytes ? { body: new Uint8Array(r.bodyBytes) } : r);
+  if (!r) { $loonDone({}); return; }
+  var o = {};
+  if (r.bodyBytes) o.body = new Uint8Array(r.bodyBytes);
+  else if (r.body !== undefined) o.body = r.body;
+  if (r.headers) o.headers = r.headers;
+  $loonDone(o);
 };
 (() => {
   const TAB_DROP_KEYS = ["smallvideo_entrance", "goods_entrance"];
@@ -643,7 +648,9 @@ var $done = function (r) {
     if (rfunc && CORE_FUNC.test(rfunc)) return null;
     if (isAdFunc(rfunc)) { const out = u8.slice(s, s + 16 + hl); put32(out, 4, out.length); return out; }
     indexMarkers(u8, s + 16 + hl, e);
-    const body = transform(u8, s + 16 + hl, e);
+    let body = transform(u8, s + 16 + hl, e);
+    if (!body) body = dropWalk(u8, s + 16 + hl, e, 0);
+    else { const nb = dropWalk(body, 0, body.length, 0); if (nb) body = nb; }
     if (!body) return null;
     const out = concat([u8.subarray(s, s + 16 + hl), body]);
     put32(out, 4, out.length);
@@ -669,8 +676,9 @@ var $done = function (r) {
     }
     if (p === u8.length && parts.length > 1) return changed ? (gz ? gzip(concat(parts)) : concat(parts)) : null;
     indexMarkers(u8, 0, u8.length);
-    if (!has(null, 0, u8.length)) return null;
-    const body = transform(u8, 0, u8.length);
+    let body = has(null, 0, u8.length) ? transform(u8, 0, u8.length) : null;
+    if (!body) body = dropWalk(u8, 0, u8.length, 0);
+    else { const nb = dropWalk(body, 0, body.length, 0); if (nb) body = nb; }
     if (!body) return null;
     return gz ? gzip(body) : body;
   }
@@ -1029,6 +1037,22 @@ var $done = function (r) {
     return gz ? gzip(out) : out;
   }
 
+  function reqHeaders() {
+    const h = Object.assign({}, $request.headers || {});
+    let ch = false;
+    for (const k of Object.keys(h)) if (/^(if-none-match|if-modified-since|if-match|if-unmodified-since)$/i.test(k)) { delete h[k]; ch = true; }
+    if (h["Cache-Control"] !== "no-cache") { h["Cache-Control"] = "no-cache"; ch = true; }
+    if (h["Pragma"] !== "no-cache") { h["Pragma"] = "no-cache"; ch = true; }
+    return ch ? h : null;
+  }
+  function respHeaders() {
+    const h = Object.assign({}, ($response && $response.headers) || {});
+    for (const k of Object.keys(h)) if (/^(etag|last-modified|age)$/i.test(k)) delete h[k];
+    h["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0";
+    h["Pragma"] = "no-cache";
+    h["Expires"] = "0";
+    return h;
+  }
   function main() {
     const url = $request.url || "", host = (url.split("/")[2] || "").split(":")[0];
     const isResp = typeof $response !== "undefined" && $response !== null;
@@ -1036,7 +1060,11 @@ var $done = function (r) {
       if (!isResp) {
         const b = (host === "i.video.qq.com" || host === "api6.poll.video.qq.com") ? toU8($request.bodyBytes) : null;
         const r = b && b.length ? onTrpcRequest(b) : null;
-        $done(r ? { bodyBytes: toBuf(r) } : {});
+        const rh = reqHeaders();
+        const o = {};
+        if (r) o.bodyBytes = toBuf(r);
+        if (rh) o.headers = rh;
+        $done(o);
         return;
       }
       if (host === "rdelivery.qq.com") {
@@ -1050,6 +1078,7 @@ var $done = function (r) {
             for (const k in v) {
               if (k === "tab_gray" && v[k] === true) { v[k] = false; ch = true; }
               else if (/(^|_)(ad|ads|splash|popup|banner|carousel|promotion|promo|pendant|kandian|reward|creative|slot)(_|$)/i.test(k) && (v[k] === true || v[k] === 1 || v[k] === "1")) { v[k] = typeof v[k] === "boolean" ? false : 0; ch = true; }
+              else if (/(cache|preload|prefetch)/i.test(k) && !/(download|offline)/i.test(k) && (v[k] === true || v[k] === 1 || v[k] === "1")) { v[k] = typeof v[k] === "boolean" ? false : 0; ch = true; }
               else walk(v[k]);
             }
           };
@@ -1058,7 +1087,7 @@ var $done = function (r) {
         } catch (err) {
           o = /"tab_gray"\s*:\s*true/.test(s) ? s.replace(/("tab_gray"\s*:\s*)true/, "$1false") : null;
         }
-        $done(o ? { body: o } : {});
+        $done(o ? { body: o, headers: respHeaders() } : { headers: respHeaders() });
         return;
       }
       const b = toU8($response.bodyBytes);
@@ -1068,7 +1097,7 @@ var $done = function (r) {
         else if (host === "iacc.qq.com") r = onJce(b);
         else if (host === "config.ab.qq.com" && url.split("?")[0].endsWith("/tab/GetTabRemoteConfig")) r = onAbConfig(b);
       }
-      $done(r ? { bodyBytes: toBuf(r) } : {});
+      $done(r ? { bodyBytes: toBuf(r), headers: respHeaders() } : { headers: respHeaders() });
     } catch (e) {
       console.log("txvideo-ad-clean: " + e);
       $done({});
