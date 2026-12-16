@@ -1,10 +1,14 @@
-// txclean-v20261216-ref11 龍爺要求所有广告入口全屏蔽且不影响使用:广告域名全拦(gdt/dp3/mdt/mazu/pgdt/gdtimg/sdk.e等,见插件[Rule])+请求侧广告函数全拦(splash/popup/dialog/pendant/touchpoint/promotion/reward_ad/vip_ad/banner/carousel/slot/feed/search/download/personal广告/ad_ssp/advert等)+响应侧强信号扩(广告+行动词/is_ad/ad_type/sponsored/promotional/creative+landing)+JSON广告对象扩判;核心护栏:login/pay/order/playinfo/videoinfo/getNaviPage/GetTabList不拦,播放/登录/搜索/下滑/历史/下载保留
 // Loon 兼容层 + 原样拼接 ZenmoFeiShi/Qx Txvideoad.js(QX 专用)
 // 映射:bodyBytes ↔ binary_body_mode 下的 Uint8Array body
 (function ($loonRequest, $loonResponse, $loonDone) {
 var $request = Object.assign({}, $loonRequest, { bodyBytes: $loonRequest.body });
 var $response = typeof $loonResponse === "object" && $loonResponse ? Object.assign({}, $loonResponse, { bodyBytes: $loonResponse.body }) : undefined;
+// 临时诊断日志(排查开屏),确认后删除
+var $txB = $loonRequest.body, $txS = $response ? "resp" : "req";
+var $txBody = $response ? $response.bodyBytes : $txB;
+console.log("[txdiag] " + $txS + " " + $loonRequest.url + " type=" + Object.prototype.toString.call($txBody) + " len=" + ($txBody && ($txBody.length || $txBody.byteLength)) + " head=" + ($txBody && $txBody.length ? Array.prototype.slice.call($txBody, 0, 12).map(function (x) { return (x < 16 ? "0" : "") + x.toString(16); }).join("") : "") + " func=" + ($txBody && $txBody.length ? (String.fromCharCode.apply(null, Array.prototype.slice.call($txBody, 0, 400)).match(/\/trpc\.[\w.]+\/\w+/) || [""])[0] : ""));
 var $done = function (r) {
+  console.log("[txdiag] " + $txS + " modified=" + !!(r && (r.bodyBytes || r.body)));
   $loonDone(r && r.bodyBytes ? { body: new Uint8Array(r.bodyBytes) } : r);
 };
 (() => {
@@ -13,13 +17,8 @@ var $done = function (r) {
   const TAB_CUT_WHITELIST = "0;2;4";
   const AD_ANY = ["AdResponseInfo", "InnerAdPromotionEventList", "InnerAdCommonPromotionEventActivityList", "LoadingConfig", "PreloadResourceInfo", "AdFeedInfo"];
   const DROP_MODULES = ["user_center_more_function"];
-  const FEED_MODULE_TAGS = ["waterfall_feeds_module_mergeid"];
-  const OP_TITLES = ["金币中心", "游戏福利", "GOODS商城", "免费领绿钻", "免费领会员", "摸鱼免费玩", "个性装扮", "体育VIP", "JUMP卡上新", "优惠宽带送VIP", "更多", "我的金币", "我的游戏", "草场地订单", "草场地", "我的资产", "免流量领会员", "领权益送会员", "我的钱包", "福利中心", "任务中心", "活动中心", "游戏中心", "积分商城", "金币商城", "我的权益", "权益中心", "领金币", "赚金币", "领绿钻", "我的装扮", "装扮商城", "会员购", "领权益"];
-  const KEEP_TITLES = ["观看历史", "预约/加追", "预约/收藏", "订单资产", "专属客服", "视频VIP", "帮助反馈", "帮助与反馈", "查看全部", "查看收藏更新", "订单/积分/钻石", "查看登录设备", "查看收藏内容", "查看积分/钻石"];
-  let IN_PC = false;
   const AD_MODULE_IDS = ["outerPaster"];
-  const POPUP_RE = /(popup|dialog|pendant|float_window|floatwindow|splash|highlight_popup|kandian)/i;
-  const MARKERS = ["AdFeedInfo", "AdResponseInfo", "InnerAd", "LoadingConfig", "PreloadResourceInfo", "GetTabListRsp", "_ad", "teenager_popup_ctrl", "pb.AdFeed", "popup", "Popup", "dialog", "Dialog", "pendant", "float_window", "splash", "Splash", "看点", "点击查看更多", "了解详情", "广告创意", "广告", "ad_info", "is_ad", "ad_type", "advertiser", "feed_ad", "banner_ad", "AdFeed", "advert", "ad_label", "ad_mark", "adMark", "sponsored", "creative_id", "creative_info", "advertiser_id", "landing_url", "landing_page", "promotion_info", "ad_click", "is_advertisement", "slot_id", "ad_slot", "carousel_ad", "bannerAd", "feedAd", "ad_ssp", "reward_ad", "vip_ad", "promotional", "promotion", "sponsored_content", "carousel", "banner", "pre_roll", "mid_roll", "pause_ad", "roll_ad", "ad_service", "adservice", "gdt.qq.com", "pgdt", "立即下载", "立即查看", "马上下载", "查看详情", "touchpoint", "highlight", "adInfo", "adType", "isAd", "advertiserId", "creativeId", "landingUrl", "landingPage", "slotId", "adSlot", "adClick", "sponsoredContent", "isAdvertisement", "adLabel", "carouselAd", "adData", "adList", "ad_id", "adId", "click_url", "clickUrl", "jump_url", "jumpUrl"].concat(DROP_MODULES).concat(OP_TITLES);
+  const MARKERS = ["AdFeedInfo", "AdResponseInfo", "InnerAd", "LoadingConfig", "PreloadResourceInfo", "GetTabListRsp", "_ad", "teenager_popup_ctrl"].concat(DROP_MODULES);
   const BLOCK_FUNCS = [
     "/trpc.business_splash.ad_ssp_splash.splashService/GetSplashPreload",
     "/trpc.business_splash.ad_ssp_splash.splashService/GetSplashRealtimePoll",
@@ -41,8 +40,6 @@ var $done = function (r) {
   const JCE_TEEN_CONFIG = 89738;
   const JCE_PLAY_TIPS = 126577;
   const JCE_ROLL_ADS = [129278, 130273];
-  const JCE_PAUSE_AD = 129196;
-  const JCE_SPLASH = 129279;
   const DROP = {};
 
   function utf8(s) {
@@ -275,25 +272,6 @@ var $done = function (r) {
         if (p + l > e) return null;
         out.push({ f: f, w: w, s: ts, vs: p, e: p + l });
         p += l;
-      } else if (w === 3) {
-        // group: scan to matching end-group tag
-        let depth = 1, q = p, ok = false;
-        while (q < e) {
-          const kk = rv(b, q, e);
-          if (kk < 8) break;
-          q = VP;
-          const ww = kk % 8;
-          if (ww === 3) depth++;
-          else if (ww === 4) { if (--depth === 0) { ok = true; break; } }
-          else if (ww === 0) { if (rv(b, q, e) < 0) break; q = VP; }
-          else if (ww === 1 || ww === 5) q += ww === 1 ? 8 : 4;
-          else if (ww === 2) { const ll = rv(b, q, e); if (ll < 0) break; q = VP + ll; }
-          else break;
-          if (q > e) break;
-        }
-        if (!ok) return null;
-        out.push({ f: f, w: w, s: ts, vs: p, e: q });
-        p = q;
       } else return null;
     }
     return out;
@@ -345,119 +323,40 @@ var $done = function (r) {
     return lo < arr.length && arr[lo] < e;
   }
   function has(m, s, e) { return inRange(m ? MARK[m] || [] : ALL, s, e); }
-  // 57.64KB大包下发过整列仍在:标题可能以\uXXXX转义/百分号编码/HTML实体下发,
-  // 原始UTF-8搜索全漏,判定与清理都触发不了。补编码形检测。
-  const ENC_CACHE = {};
-  function encForms(t) {
-    if (ENC_CACHE[t]) return ENC_CACHE[t];
-    let u = "", pc = "", en = "";
-    for (const ch of t) {
-      const c = ch.codePointAt(0);
-      if (c > 127) { u += "\\u" + c.toString(16).padStart(4, "0"); en += "&#" + c + ";"; }
-      else u += ch, en += ch;
-    }
-    pc = encodeURIComponent(t);
-    return ENC_CACHE[t] = [u, u.toUpperCase().replace("\\U", "\\u"), pc, pc.toLowerCase(), en];
-  }
-  function hasEnc(b, t, s, e) {
-    for (const f of encForms(t)) if (find(b, utf8(f), s, e) >= 0) return true;
-    return false;
-  }
-  function hasTitle(b, t, s, e) { return has(t, s, e) || hasEnc(b, t, s, e); }
-  function opCount(b, s, e) { return OP_TITLES.filter(t => hasTitle(b, t, s, e)).length; }
-  function anyOp(b, s, e) { return OP_TITLES.some(t => hasTitle(b, t, s, e)); }
-  function anyKeep(b, s, e) { return KEEP_TITLES.some(t => hasTitle(b, t, s, e) || find(b, utf8(t), s, e) >= 0); }
 
   function kidsOf(b, recs, f) {
     const r = [];
     for (const x of recs) if (x.f === f && x.w === 2) { const k = parse(b, x.vs, x.e); if (k) r.push(k); }
     return r;
   }
-  function blocksAt(b, kids) {
+  function adAtPath(b, kids) {
     let level = [kids];
     for (const f of [2, 5, 1]) {
       const next = [];
       for (const k of level) for (const c of kidsOf(b, k, f)) next.push(c);
       level = next;
-      if (!level.length) break;
+      if (!level.length) return false;
     }
-    return level;
-  }
-  function adBlock(b, k) { return k.some(x => x.f === 4 && x.w === 2 && anyName(b, x.vs, x.e) === "AdFeedInfo"); }
-  function adAtPath(b, kids) { return blocksAt(b, kids).some(k => adBlock(b, k)); }
-  function adOnlyAtPath(b, kids) {
-    const l = blocksAt(b, kids);
-    return l.length > 0 && l.every(k => adBlock(b, k));
+    for (const k of level) for (const x of k) if (x.f === 4 && x.w === 2 && anyName(b, x.vs, x.e) === "AdFeedInfo") return true;
+    return false;
   }
   function wrapsAny(b, k) {
     if (anyName(b, k.vs, k.e)) return true;
     const w = parse(b, k.vs, k.e);
     return !!w && w.some(z => z.f === 2 && z.w === 2 && anyName(b, z.vs, z.e));
   }
-  function exactAdLabel(b, s, e, depth) {
-    const ks = parse(b, s, e); if (!ks) return false;
-    for (const k of ks) {
-      if (k.w !== 2) continue;
-      const t = text(b, k.vs, k.e);
-      if (t === "广告" || t === "广告·" || /^广告[·・|]/.test(t || "")) return true;
-      if (depth > 0 && k.e - k.vs > 8 && exactAdLabel(b, k.vs, k.e, depth - 1)) return true;
-    }
-    return false;
-  }
   function isAdElement(b, x, kids) {
     for (const k of kids) {
       if (k.w !== 2 || (k.f !== 1 && k.f !== 2 && k.f !== 10)) continue;
       if (k.f === 10 && has("AdFeedInfo", k.vs, k.e) && wrapsAny(b, k)) return true;
       const t = anyName(b, k.vs, k.e);
-      if (t && (AD_ANY.indexOf(t) >= 0 || /(?:^|[^a-z])Ad(?:[^a-z]|$)|Advert|FeedAd|BannerAd|CarouselAd/.test(t))) return true;
+      if (t && AD_ANY.indexOf(t) >= 0) return true;
     }
     const f1 = kids.find(k => k.f === 1 && k.w === 2), f2 = kids.find(k => k.f === 2 && k.w === 2);
     if (f1 && f2 && f2.e - f2.vs > 3 && f2.e - f2.vs < 64) {
       const t = ascii(b, f2.vs, f2.e), id = ascii(b, f1.vs, f1.e);
-      if (t && DROP_MODULES.indexOf(t) >= 0) return true;
-      if (id && DROP_MODULES.indexOf(id) >= 0) return true;
-      if (t && /^[a-z0-9_]+$/.test(t) && /(^ad_|_ad_|_ad$|feed_ad|banner_ad|carousel_ad|advert)/.test(t)) return true;
-    }
-    if (f1 && f2) {
-      const t2 = ascii(b, f2.vs, f2.e), id2 = ascii(b, f1.vs, f1.e);
-      if ((t2 && DROP_MODULES.some(m => t2.indexOf(m) >= 0)) || (id2 && DROP_MODULES.some(m => id2.indexOf(m) >= 0))) return true;
-      const hasKeep2 = KEEP_TITLES.some(t => find(b, utf8(t), x.vs, x.e) >= 0);
-      if (!hasKeep2 && ((t2 && POPUP_RE.test(t2)) || (id2 && POPUP_RE.test(id2)))) return true;
-      if (id2 && /^(?:ad_block_\d+|mod_adfeed)$/.test(id2) && has("AdFeedInfo", x.vs, x.e)) return true;
-    }
-    const f6 = kids.find(k => k.f === 6 && k.w === 2);
-    if (f6 && FEED_MODULE_TAGS.indexOf(ascii(b, f6.vs, f6.e)) >= 0 && has("AdFeedInfo", x.vs, x.e) && adOnlyAtPath(b, kids)) return true;
-    // 首页/各频道信息流广告卡与顶部轮播广告:内嵌在feed响应里,
-    // 强信号组合判定,限元素大小避免误删含正常内容的父模块(父模块靠递归清子卡)
-    // feed8:含JSON子字段的广告卡此前被排除整卡漏清;强信号卡级判定不再排除JSON子字段,
-    // 父模块靠大小上限+保留标题护住,递归清子卡。顶部轮播广告无点击查看更多组合,
-    // 靠ad_info/advertiser/sponsored/ad_label等强信号单独判定。
-    const freq = {}; let maxRep = 0;
-    for (const k of kids) if (k.w === 2) { freq[k.f] = (freq[k.f] || 0) + 1; if (freq[k.f] > maxRep) maxRep = freq[k.f]; }
-    const cardKids = kids.filter(k => k.f === 1 && k.w === 2 && (() => { const kk = parse(b, k.vs, k.e); return kk && kk.some(z => z.f === 2 && z.w === 2 && ascii(b, z.vs, z.e)); })());
-    if (x.e - x.vs < 300000 && maxRep < 3) {
-      const keepF = anyKeep(b, x.vs, x.e);
-      if (!keepF && cardKids.length < 4 && exactAdLabel(b, x.vs, x.e, 3)) return true;
-      if (!keepF && has("点击查看更多", x.vs, x.e) && has("了解详情", x.vs, x.e)) return true;
-      if (!keepF && has("广告创意", x.vs, x.e)) return true;
-      if (!keepF && has("pb.AdFeed", x.vs, x.e)) return true;
-      if (!keepF && x.e - x.vs < 60000 && (has("ad_info", x.vs, x.e) || has("advertiser", x.vs, x.e) || has("sponsored", x.vs, x.e) || has("ad_label", x.vs, x.e) || has("ad_mark", x.vs, x.e) || has("is_advertisement", x.vs, x.e))) return true;
-      if (!keepF && x.e - x.vs < 30000 && has("AdFeedInfo", x.vs, x.e)) return true;
-      if (!keepF && has("creative_id", x.vs, x.e) && (has("landing_url", x.vs, x.e) || has("landing_page", x.vs, x.e) || has("ad_click", x.vs, x.e))) return true;
-      if (!keepF && has("广告", x.vs, x.e) && (has("了解详情", x.vs, x.e) || has("点击查看更多", x.vs, x.e) || has("立即下载", x.vs, x.e) || has("立即查看", x.vs, x.e) || has("马上下载", x.vs, x.e))) return true;
-      if (!keepF && x.e - x.vs < 60000 && (has("is_ad", x.vs, x.e) || has("sponsored_content", x.vs, x.e) || has("promotional", x.vs, x.e) || has("ad_ssp", x.vs, x.e) || has("gdt.qq.com", x.vs, x.e) || has("pgdt", x.vs, x.e))) return true;
-      if (!keepF && has("ad_type", x.vs, x.e) && (has("slot_id", x.vs, x.e) || has("ad_slot", x.vs, x.e) || has("creative_id", x.vs, x.e) || has("advertiser", x.vs, x.e))) return true;
-      // carousel10:顶部轮播广告slide常只有广告标记+驼峰字段(adInfo/isAd/creativeId等),
-      // 且slide内嵌多卡/体积大,旧cardKids<2与蛇形信号双漏。驼峰强信号+广告标记判定slide级删除。
-      if (!keepF && cardKids.length < 4 && has("广告", x.vs, x.e) && (has("adInfo", x.vs, x.e) || has("isAd", x.vs, x.e) || has("adType", x.vs, x.e) || has("creativeId", x.vs, x.e) || has("advertiserId", x.vs, x.e) || has("slotId", x.vs, x.e) || has("adLabel", x.vs, x.e) || has("carouselAd", x.vs, x.e) || has("landingUrl", x.vs, x.e) || has("ad_id", x.vs, x.e) || has("adId", x.vs, x.e))) return true;
-      if (!keepF && cardKids.length < 4 && x.e - x.vs < 120000 && (has("adInfo", x.vs, x.e) || has("isAdvertisement", x.vs, x.e) || has("sponsoredContent", x.vs, x.e) || has("carouselAd", x.vs, x.e))) return true;
-      if (!keepF && cardKids.length < 4 && has("creativeId", x.vs, x.e) && (has("landingUrl", x.vs, x.e) || has("landingPage", x.vs, x.e) || has("adClick", x.vs, x.e) || has("clickUrl", x.vs, x.e))) return true;
-      if (!keepF && x.e - x.vs < 60000 && (has("popup", x.vs, x.e) || has("Popup", x.vs, x.e) || has("pendant", x.vs, x.e) || has("float_window", x.vs, x.e)) && (has("看点", x.vs, x.e) || has("dialog", x.vs, x.e) || has("广告", x.vs, x.e))) return true;
-    }
-    if (IN_PC) {
-      const hasKeep = anyKeep(b, x.vs, x.e);
-      if (!hasKeep && has("pb.AdFeed", x.vs, x.e)) return true;
-      if (!hasKeep && anyOp(b, x.vs, x.e)) return true;
+      if (t && id && DROP_MODULES.indexOf(t) >= 0 && /\.\d+\.\d+$/.test(id)) return true;
+      if (t && id !== null && /^[a-z0-9_]+$/.test(t) && /(^ad_|_ad_|_ad$)/.test(t) && (id === "" || /\.\d+\.\d+$/.test(id))) return true;
     }
     if ((!f1 || f1.e === f1.vs || AD_MODULE_IDS.indexOf(ascii(b, f1.vs, f1.e)) >= 0) && has("AdFeedInfo", x.vs, x.e) && adAtPath(b, kids)) return true;
     return false;
@@ -497,80 +396,15 @@ var $done = function (r) {
     const nv = rebuild(b, v.vs, v.e, vf, edits);
     return lenField(x.f, concat([b.subarray(x.vs, v.s), lenField(2, nv), b.subarray(v.e, x.e)]));
   }
-
-  function jsonCleanVal(v) {
-    if (Array.isArray(v)) {
-      let changed = false;
-      const out = [];
-      for (const it of v) {
-        let str = JSON.stringify(it) || "";
-        try { str += decodeURIComponent(str); } catch (e) {}
-        const hasAd = (str.indexOf("点击查看更多") >= 0 && str.indexOf("了解详情") >= 0) || str.indexOf("广告创意") >= 0 || (str.indexOf("广告") >= 0 && (str.indexOf("了解详情") >= 0 || str.indexOf("立即下载") >= 0 || str.indexOf("立即查看") >= 0)) || /"is_ad"\s*:\s*(1|true)/.test(str) || str.indexOf("\"ad_info\"") >= 0 || str.indexOf("pb.AdFeed") >= 0 || str.indexOf("\"advertiser\"") >= 0 || str.indexOf("\"sponsored\"") >= 0 || str.indexOf("\"ad_label\"") >= 0 || /"is_advertisement"\s*:\s*(1|true)/.test(str) || str.indexOf("\"sponsored_content\"") >= 0 || str.indexOf("\"promotional\"") >= 0 || str.indexOf("ad_ssp") >= 0 || str.indexOf("gdt.qq.com") >= 0 || str.indexOf("\"adInfo\"") >= 0 || /"isAd"\s*:\s*(1|true)/.test(str) || str.indexOf("\"carouselAd\"") >= 0 || str.indexOf("\"adLabel\"") >= 0 || (str.indexOf("广告") >= 0 && (str.indexOf("creativeId") >= 0 || str.indexOf("advertiserId") >= 0 || str.indexOf("adType") >= 0)) || (str.indexOf("\"creative_id\"") >= 0 && (str.indexOf("landing") >= 0 || str.indexOf("ad_click") >= 0));
-        const hasOp = hasAd || OP_TITLES.some(t => str.indexOf(t) >= 0) || str.indexOf("user_center_more_function") >= 0 || str.indexOf("pb.AdFeed") >= 0 || /"[^"]*(popup|dialog|pendant|float_window|splash|kandian)[^"]*"\s*:/i.test(str) || (str.indexOf("看点") >= 0 && /popup|dialog|float/i.test(str));
-        const hasKeep = KEEP_TITLES.some(t => str.indexOf(t) >= 0);
-        if (hasOp && !hasKeep && str.length < 20000) { changed = true; continue; }
-        const r = jsonCleanVal(it);
-        if (r.changed) changed = true;
-        out.push(r.v);
-      }
-      return { v: out, changed: changed };
-    }
-    if (v && typeof v === "object") {
-      // JSON单对象本身是广告(轮播/卡片以对象下发)时自删为空对象,此前只删数组元素
-      const self = JSON.stringify(v) || "";
-      const directAd = v.isAd === 1 || v.isAd === true || v.isAdvertisement === 1 || v.isAdvertisement === true || "adInfo" in v || "adLabel" in v || "carouselAd" in v || "sponsoredContent" in v || ("creativeId" in v && ("landingUrl" in v || "landingPage" in v || "adClick" in v)) || ("adType" in v && ("slotId" in v || "adSlot" in v || "creativeId" in v)) || v.is_ad === 1 || v.is_ad === true || v.is_advertisement === 1 || v.is_advertisement === true || "ad_info" in v || "advertiser" in v || "ad_label" in v || "sponsored_content" in v || v.sponsored === 1 || v.sponsored === true || v.promotional === 1 || v.promotional === true || ("creative_id" in v && ("landing_url" in v || "landing_page" in v || "ad_click" in v)) || ("ad_type" in v && ("slot_id" in v || "ad_slot" in v || "creative_id" in v));
-      if (directAd && self.length < 60000 && !KEEP_TITLES.some(t => self.indexOf(t) >= 0)) return { v: {}, changed: true };
-      let changed = false;
-      const out = {};
-      for (const k of Object.keys(v)) {
-        const r = jsonCleanVal(v[k]);
-        if (r.changed) changed = true;
-        out[k] = r.v;
-      }
-      return { v: out, changed: changed };
-    }
-    return { v: v, changed: false };
-  }
-  function jsonFieldClean(b, x) {
-    if (x.e - x.vs < 20 || x.e - x.vs > 2000000) return null;
-    let vs = x.vs;
-    while (vs < x.e && (b[vs] === 0x20 || b[vs] === 0x09 || b[vs] === 0x0a || b[vs] === 0x0d)) vs++;
-    const c = b[vs];
-    if (c !== 0x7b && c !== 0x5b) return null;
-    if (!IN_PC && !has("点击查看更多", x.vs, x.e) && !has("广告创意", x.vs, x.e) && !has("广告", x.vs, x.e) && !has("is_ad", x.vs, x.e) && !has("ad_info", x.vs, x.e) && !has("advertiser", x.vs, x.e) && !has("sponsored", x.vs, x.e) && !has("ad_label", x.vs, x.e) && !has("popup", x.vs, x.e) && !has("Popup", x.vs, x.e) && !has("dialog", x.vs, x.e) && !has("pendant", x.vs, x.e) && !has("float_window", x.vs, x.e) && !has("看点", x.vs, x.e) && !has("promotional", x.vs, x.e) && !has("ad_ssp", x.vs, x.e) && !has("creative_id", x.vs, x.e)) return null;
-    if (IN_PC && !anyOp(b, x.vs, x.e) && !has("user_center_more_function", x.vs, x.e) && !has("pb.AdFeed", x.vs, x.e) && !has("popup", x.vs, x.e) && !has("is_ad", x.vs, x.e) && !has("ad_info", x.vs, x.e) && !has("advertiser", x.vs, x.e) && !has("广告", x.vs, x.e) && !has("creative_id", x.vs, x.e) && !has("sponsored", x.vs, x.e)) return null;
-    const js = text(b, x.vs, x.e);
-    if (!js) return null;
-    let o;
-    try { o = JSON.parse(js); } catch (e) { return null; }
-    const r = jsonCleanVal(o);
-    if (!r.changed) return null;
-    return lenField(x.f, utf8(JSON.stringify(r.v)));
-  }
   function clean(b, s, e, depth) {
-    if (depth > 48 || (!has(null, s, e) && !anyOp(b, s, e))) return null;
+    if (depth > 48 || !has(null, s, e)) return null;
     const fs = parse(b, s, e);
-    if (!fs) {
-      // 结构变体解析不通时,整段若是JSON(含转义标题)走JSON清理兜底
-      if (IN_PC && anyOp(b, s, e)) {
-        const jf = jsonFieldClean(b, { f: 1, vs: s, e: e });
-        if (jf) {
-          const l = rv(jf, 1, jf.length);
-          if (l >= 0) return jf.subarray(VP, VP + l);
-        }
-      }
-      return null;
-    }
+    if (!fs) return null;
     const edits = new Map();
     for (const x of fs) {
-      if (x.w !== 2 || x.e - x.vs < 2 || (!has(null, x.vs, x.e) && !anyOp(b, x.vs, x.e))) continue;
-      const jf = jsonFieldClean(b, x);
-      if (jf) { edits.set(x, jf); continue; }
+      if (x.w !== 2 || x.e - x.vs < 2 || !has(null, x.vs, x.e)) continue;
       const kids = parse(b, x.vs, x.e);
-      if (!kids || !kids.length) {
-        if (IN_PC && x.e - x.vs < 200000 && anyOp(b, x.vs, x.e) && !anyKeep(b, x.vs, x.e)) edits.set(x, DROP);
-        continue;
-      }
+      if (!kids || !kids.length) continue;
       if (isAdElement(b, x, kids)) { edits.set(x, DROP); continue; }
       if (has("GetTabListRsp", x.vs, x.e)) {
         const t = tabFix(b, x);
@@ -597,17 +431,12 @@ var $done = function (r) {
         return rebuild(b, s, e, top, edits);
       }
     }
-    IN_PC = find(b, PC_PAGE, s, e) >= 0 || find(b, utf8("personal_center"), s, e) >= 0 || find(b, utf8("user_center"), s, e) >= 0 || find(b, utf8("user_center_more_function"), s, e) >= 0 || opCount(b, s, e) >= 3;
     if (find(b, PC_PAGE, s, e) >= 0) {
       const f5 = top.find(x => x.f === 5 && x.w === 2 && find(b, PC_PAGE, x.vs, x.e) >= 0);
       if (f5) {
         const edits = new Map();
         for (const x of top) if (x.w === 2 && x !== f5 && find(b, AD_FEED, x.vs, x.e) >= 0) edits.set(x, DROP);
-        const mid = edits.size ? rebuild(b, s, e, top, edits) : null;
-        if (mid) {
-          indexMarkers(mid, 0, mid.length);
-          return clean(mid, 0, mid.length, 0) || mid;
-        }
+        if (edits.size) return rebuild(b, s, e, top, edits);
       }
     }
     return clean(b, s, e, 0);
@@ -621,95 +450,23 @@ var $done = function (r) {
   function onTrpcResponse(raw) {
     let u8 = raw, gz = false;
     if (u8[0] === 0x1f && u8[1] === 0x8b) { u8 = gunzip(u8); gz = true; }
-    // feed8:多帧拼接时trpcFrame要求total==全长而失败,旧逻辑只认个人中心直接放行,
-    // 各频道feed广告整包漏清。逐帧切分清理;非帧响应有广告/运营标记也清理。
-    const frames = [];
-    let pos = 0;
-    while (pos + 16 <= u8.length && u8[pos] === 0x09 && u8[pos + 1] === 0x30) {
-      const total = u32(u8, pos + 4), hl = (u8[pos + 8] << 8) | u8[pos + 9];
-      if (total < 16 + hl || pos + total > u8.length) break;
-      frames.push({ s: pos, he: pos + 16 + hl, e: pos + total });
-      pos += total;
-    }
-    if (frames.length && pos === u8.length) {
-      let changed = false;
-      const parts = [];
-      for (const fr of frames) {
-        indexMarkers(u8, fr.he, fr.e);
-        const body = transform(u8, fr.he, fr.e);
-        if (!body) { parts.push(u8.subarray(fr.s, fr.e)); continue; }
-        changed = true;
-        const out = concat([u8.subarray(fr.s, fr.he), body]);
-        put32(out, 4, out.length);
-        parts.push(out);
-      }
-      if (!changed) return null;
-      const all = concat(parts);
-      return gz ? gzip(all) : all;
-    }
-    indexMarkers(u8, 0, u8.length);
-    if (!has(null, 0, u8.length) && !anyOp(u8, 0, u8.length)) return null;
-    const body = transform(u8, 0, u8.length);
+    const fr = trpcFrame(u8);
+    if (!fr) return null;
+    indexMarkers(u8, fr.he, u8.length);
+    const body = transform(u8, fr.he, u8.length);
     if (!body) return null;
-    return gz ? gzip(body) : body;
+    const out = concat([u8.subarray(0, fr.he), body]);
+    put32(out, 4, out.length);
+    return gz ? gzip(out) : out;
   }
-  function onTrpcRequest(raw, blockOnly) {
+  function onTrpcRequest(raw) {
     let u8 = raw, gz = false;
     if (u8[0] === 0x1f && u8[1] === 0x8b) { u8 = gunzip(u8); gz = true; }
-    // 多帧拼接请求逐帧处理(广告函数可能在后续帧)
-    if (u8.length >= 16 && u8[0] === 0x09 && u8[1] === 0x30) {
-      const total0 = u32(u8, 4);
-      if (total0 >= 16 && total0 < u8.length) {
-        const parts = [];
-        let pos = 0, changed = false;
-        while (pos + 16 <= u8.length && u8[pos] === 0x09 && u8[pos + 1] === 0x30) {
-          const t = u32(u8, pos + 4);
-          if (t < 16 || pos + t > u8.length) break;
-          const r = onTrpcRequest(u8.subarray(pos, pos + t), blockOnly);
-          if (r) changed = true;
-          parts.push(r || u8.subarray(pos, pos + t));
-          pos += t;
-        }
-        if (changed && pos === u8.length) { const all = concat(parts); return gz ? gzip(all) : all; }
-        if (pos !== u8.length) return null;
-        return null;
-      }
-    }
     const fr = trpcFrame(u8);
     if (!fr) return null;
     const hd = parse(u8, fr.hs, fr.he), fn = hd && hd.find(x => x.f === 7 && x.w === 2);
     const func = fn ? ascii(u8, fn.vs, fn.e) : null;
-    const BLOCK_RE = /(splash|popup|dialog|pendant|touchpoint|float_?window|kandian|highlight.*(?:popup|point)|getHomeGrowPopup|PromotionHub|ad_ssp|reward_ad|vip_ad|promotional|promotion|slot_?ad|feed_?ad|banner|carousel|search_?ad|download_?ad|personal_?center_?ad|push_?ad|speed_?panel_?ad|pre_?roll|mid_?roll|pause_?ad|roll_?ad|advert|ad_?service|adservice|get_?ads?\b|ad_?data|addata|ad_?config|adconfig|sponsored|gdt)/i;
-    const bustSkip = func && (BLOCK_FUNCS.indexOf(func) >= 0 || BLOCK_RE.test(func) || /(login|pay|order|play.*(?:info|url)|video.*info)/i.test(func));
-    if (!bustSkip) {
-      // 小包证据:服务端判无变化回348/402B,全量页没下发,响应清理无机会。
-      // 旧条件(getNaviPage+page_id+bottom/personal_center)任一不符就漏击穿;
-      // 整值换零填充时间戳改变标识格式,服务端可能判无效回小包。
-      // 改:任意请求(i.video/api6.poll双通道)含标识键即触发,只翻值末字符,
-      // 长度/字符集/格式全保留,值必然不同于缓存版。
-      const out = u8.slice();
-      let changed = 0;
-      const isTok = c => (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c === 95 || c === 45 || c === 46;
-      for (const kn of ["data_identifier", "dataIdentifier", "cache_identifier", "cacheIdentifier"]) {
-        const key = utf8(kn);
-        for (let kp = fr.he; (kp = find(out, key, kp, out.length)) >= 0; kp += key.length) {
-          if (kp > 0 && isTok(out[kp - 1])) continue;
-          let p = kp + key.length;
-          const limit = Math.min(out.length, p + 10);
-          while (p < limit && !isTok(out[p])) p++;
-          const st = p;
-          while (p < out.length && isTok(out[p]) && p - st < 256) p++;
-          if (p > st) {
-            const i = p - 1, c = out[i];
-            out[i] = c >= 48 && c <= 57 ? 48 + (c - 47) % 10 : c >= 65 && c <= 90 ? 65 + (c - 64) % 26 : c >= 97 && c <= 122 ? 97 + (c - 96) % 26 : c === 95 ? 45 : 95;
-            changed++;
-          }
-        }
-      }
-      if (changed) return gz ? gzip(out) : out;
-    }
-    if (!func || (BLOCK_FUNCS.indexOf(func) < 0 && !BLOCK_RE.test(func))) return null;
-    if (/(?:getNaviPage|GetTabList|login|pay|order|play.*(?:info|url)|video.*info)/i.test(func) && BLOCK_FUNCS.indexOf(func) < 0) return null;
+    if (!func || BLOCK_FUNCS.indexOf(func) < 0) return null;
     const nb = utf8(func.slice(func.lastIndexOf("/") + 1)), out = u8.slice();
     for (let p = fr.hs; (p = find(out, nb, p, fr.he)) >= 0; p += nb.length) out[p] = out[p] === 0x58 ? 0x59 : 0x58;
     return gz ? gzip(out) : out;
@@ -857,35 +614,11 @@ var $done = function (r) {
     edits.set(l, concat([new Uint8Array(jHeadEnc(2, 9)), jIntEnc(0, 0)]));
     return jRebuild(b, s, e, fs, edits);
   }
-  function fixPauseAd(b, s, e) {
-    const fs = jFields(b, s, e), w = fs.find(x => x.tag === 1 && x.t === 10);
-    if (!w || b[w.e - 1] !== 0x0b) return null;
-    const ws = jFields(b, w.vs, w.e - 1), l = ws.find(x => x.tag === 1 && x.t === 13);
-    if (!l) return null;
-    jHead(b, l.vs);
-    const n = jInt(b, VP), ds = VP;
-    if (ds + n !== l.e) return null;
-    const inner = jFields(b, ds, l.e), list = inner.find(x => x.tag === 0 && x.t === 9);
-    if (!list || jInt(b, list.vs) <= 0 || find(b, utf8("livemsg"), list.vs, list.e) < 0) return null;
-    const le = new Map();
-    le.set(l, jSimpleList(1, concat([new Uint8Array(jHeadEnc(0, 9)), jIntEnc(0, 0)])));
-    const nw = concat([b.subarray(w.s, w.vs), jRebuild(b, w.vs, w.e - 1, ws, le), new Uint8Array([0x0b])]);
-    const edits = new Map();
-    edits.set(w, nw);
-    return jRebuild(b, s, e, fs, edits);
-  }
-  function fixSplash(b, s, e) {
-    const fs = jFields(b, s, e), edits = new Map();
-    for (const x of fs) {
-      if ((x.tag === 2 || x.tag === 3 || x.tag === 4) && x.t === 9 && jInt(b, x.vs) > 0) edits.set(x, concat([new Uint8Array(jHeadEnc(x.tag, 9)), jIntEnc(0, 0)]));
-    }
-    return edits.size ? jRebuild(b, s, e, fs, edits) : null;
-  }
   function onJce(raw) {
     const b = raw, n = b.length;
     if (n < 100 || b[0] !== 0x13 || u32(b, 1) !== n || b[n - 1] !== 0x03) return null;
     const cmd = (b[8] << 16) | (b[9] << 8) | b[10];
-    const fix = cmd === JCE_TEEN_CONFIG ? fixTeenConfig : cmd === JCE_PLAY_TIPS ? fixPlayTips : JCE_ROLL_ADS.indexOf(cmd) >= 0 ? fixRollAds : cmd === JCE_PAUSE_AD ? fixPauseAd : cmd === JCE_SPLASH ? fixSplash : null;
+    const fix = cmd === JCE_TEEN_CONFIG ? fixTeenConfig : cmd === JCE_PLAY_TIPS ? fixPlayTips : JCE_ROLL_ADS.indexOf(cmd) >= 0 ? fixRollAds : null;
     if (!fix) return null;
     const gz = find(b, new Uint8Array([0x1f, 0x8b, 0x08]), 60, Math.min(n, 140));
     if (gz < 4) return null;
@@ -897,8 +630,7 @@ var $done = function (r) {
     jHead(inner, body.vs);
     const bl = jInt(inner, VP), bs = VP;
     if (bs + bl !== body.e) return null;
-    let nb = fix(inner, bs, bs + bl);
-    if (!nb && cmd === JCE_SPLASH) nb = new Uint8Array([0x0b]);
+    const nb = fix(inner, bs, bs + bl);
     if (!nb) return null;
     const ni = concat([inner.subarray(0, body.s), jSimpleList(1, nb), inner.subarray(body.e, m)]);
     put32(ni, 1, ni.length);
@@ -988,25 +720,23 @@ var $done = function (r) {
     const isResp = typeof $response !== "undefined" && $response !== null;
     try {
       if (!isResp) {
-        const b = (host === "i.video.qq.com" || host === "api6.poll.video.qq.com") ? toU8($request.bodyBytes) : null;
-        const r = b && b.length ? onTrpcRequest(b, host === "api6.poll.video.qq.com") : null;
+        const b = host === "i.video.qq.com" ? toU8($request.bodyBytes) : null;
+        const r = b && b.length ? onTrpcRequest(b) : null;
         $done(r ? { bodyBytes: toBuf(r) } : {});
         return;
       }
       if (host === "rdelivery.qq.com") {
         const s = typeof $response.body === "string" ? $response.body : "";
-        let o = /"tab_gray"\s*:\s*true/.test(s) ? s.replace(/("tab_gray"\s*:\s*)true/, "$1false") : s;
-        try { const j = JSON.parse(o); const kill = v => { if (Array.isArray(v)) return v.forEach(kill); if (v && typeof v === "object") for (const k of Object.keys(v)) { if (/(^|_)(ad|ads|splash|popup|pendant|banner|carousel|promotion)(_|$)|ad_?sdk|sdk_?ad/i.test(k) && (typeof v[k] === "number" || typeof v[k] === "boolean")) v[k] = typeof v[k] === "boolean" ? false : 0; else kill(v[k]); } }; kill(j); o = JSON.stringify(j); } catch (x) {}
-        if (o === s) o = null;
+        const o = /"tab_gray"\s*:\s*true/.test(s) ? s.replace(/("tab_gray"\s*:\s*)true/, "$1false") : null;
         $done(o ? { body: o } : {});
         return;
       }
       const b = toU8($response.bodyBytes);
       let r = null;
       if (b && b.length) {
-        if (host === "i.video.qq.com" || host === "api6.poll.video.qq.com") r = onTrpcResponse(b);
+        if (host === "i.video.qq.com") r = onTrpcResponse(b);
         else if (host === "iacc.qq.com") r = onJce(b);
-        else if (host === "config.ab.qq.com") r = onAbConfig(b);
+        else if (host === "config.ab.qq.com" && url.split("?")[0].endsWith("/tab/GetTabRemoteConfig")) r = onAbConfig(b);
       }
       $done(r ? { bodyBytes: toBuf(r) } : {});
     } catch (e) {
