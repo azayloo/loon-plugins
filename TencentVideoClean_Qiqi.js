@@ -1,4 +1,4 @@
-// txclean-v20261216-replica-bust12
+// txclean-v20261216-bust13
 // Loon 兼容层 + 原样拼接 ZenmoFeiShi/Qx Txvideoad.js(QX 专用)
 // 映射:bodyBytes ↔ binary_body_mode 下的 Uint8Array body
 (function ($loonRequest, $loonResponse, $loonDone) {
@@ -13,8 +13,10 @@ var $done = function (r) {
   const TAB_CUT_WHITELIST = "0;2;4";
   const AD_ANY = ["AdResponseInfo", "InnerAdPromotionEventList", "InnerAdCommonPromotionEventActivityList", "LoadingConfig", "PreloadResourceInfo", "AdFeedInfo"];
   const DROP_MODULES = ["user_center_more_function"];
+  const OP_TITLES = ["金币中心","游戏福利","GOODS商城","免费领绿钻","免费领会员","摸鱼免费玩","个性装扮","我的金币","我的游戏","草场地订单","我的资产","免流量领会员","领权益送会员","体育VIP","JUMP卡上新","优惠宽带"];
+  const KEEP_TITLES = ["帮助反馈","帮助与反馈","观看历史","下载","预约","加追","收藏","订单资产","设备","设置","专属客服"];
   const AD_MODULE_IDS = ["outerPaster"];
-  const MARKERS = ["AdFeedInfo", "AdResponseInfo", "InnerAd", "LoadingConfig", "PreloadResourceInfo", "GetTabListRsp", "_ad", "teenager_popup_ctrl"].concat(DROP_MODULES);
+  const MARKERS = ["AdFeedInfo", "AdResponseInfo", "InnerAd", "LoadingConfig", "PreloadResourceInfo", "GetTabListRsp", "_ad", "teenager_popup_ctrl"].concat(DROP_MODULES).concat(OP_TITLES);
   const BLOCK_FUNCS = [
     "/trpc.business_splash.ad_ssp_splash.splashService/GetSplashPreload",
     "/trpc.business_splash.ad_ssp_splash.splashService/GetSplashRealtimePoll",
@@ -342,6 +344,7 @@ var $done = function (r) {
     return !!w && w.some(z => z.f === 2 && z.w === 2 && anyName(b, z.vs, z.e));
   }
   function isAdElement(b, x, kids) {
+    if (x.e - x.vs < 65536 && OP_TITLES.some(t => has(t, x.vs, x.e)) && !KEEP_TITLES.some(t => find(b, utf8(t), x.vs, x.e) >= 0)) return true;
     for (const k of kids) {
       if (k.w !== 2 || (k.f !== 1 && k.f !== 2 && k.f !== 10)) continue;
       if (k.f === 10 && has("AdFeedInfo", k.vs, k.e) && wrapsAny(b, k)) return true;
@@ -455,24 +458,26 @@ var $done = function (r) {
     put32(out, 4, out.length);
     return gz ? gzip(out) : out;
   }
-  const ID_KEYS = ["data_identifier", "dataIdentifier", "cache_identifier", "cacheIdentifier", "cache_id", "cacheId", "etag", "eTag"];
+  const ID_KEYS = ["data_identifier","dataIdentifier","cache_identifier","cacheIdentifier","cache_id","cacheId","etag","eTag","identifier","data_id","dataId","page_identifier","pageIdentifier","navi_identifier","config_identifier","update_identifier","refresh_id","version_id","data_version","page_version","cache_version","navi_version"];
   const CORE_FUNC = /(login|logout|pay|order|playinfo|getvideoinfo|videourl|drm|license|checktime|iaptype)/i;
   function flipByte(out, p) {
     const c = out[p];
-    if (c >= 0x30 && c <= 0x39) out[p] = c === 0x39 ? 0x30 : c + 1;
-    else if (c >= 0x61 && c <= 0x7a) out[p] = c === 0x7a ? 0x61 : c + 1;
-    else if (c >= 0x41 && c <= 0x5a) out[p] = c === 0x5a ? 0x41 : c + 1;
+    if (c >= 0x30 && c <= 0x39) out[p] = 0x30 + ((c - 0x30 + 7) % 10);
+    else if (c >= 0x61 && c <= 0x7a) out[p] = 0x61 + ((c - 0x61 + 7) % 26);
+    else if (c >= 0x41 && c <= 0x5a) out[p] = 0x41 + ((c - 0x41 + 7) % 26);
     else out[p] = c ^ 1;
   }
+  function scramble(out, s, e) { for (let p = s; p < e; p++) flipByte(out, p); }
   function bustWalk(b, out, s, e, depth) {
     if (depth > 14 || e - s < 2) return 0;
     const fs = parse(b, s, e);
     if (!fs || !fs.length) return 0;
     let n = 0;
-    const k1 = fs.find(x => x.f === 1 && x.w === 2), v2 = fs.find(x => x.f === 2 && x.w === 2);
+    const k1 = fs.find(x => x.f === 1 && x.w === 2), v2 = fs.find(x => x.f === 2 && x.w === 2), vn = fs.find(x => x.f === 2 && x.w === 0);
+    if (k1 && vn && !v2) { const key = ascii(b, k1.vs, k1.e); if (key && ID_KEYS.indexOf(key) >= 0 && vn.e > vn.vs) { out[vn.vs] ^= 1; return 1; } }
     if (k1 && v2 && v2.e > v2.vs && v2.e - v2.vs <= 512) {
       const key = ascii(b, k1.vs, k1.e);
-      if (key && ID_KEYS.indexOf(key) >= 0) { flipByte(out, v2.e - 1); return 1; }
+      if (key && ID_KEYS.indexOf(key) >= 0) { scramble(out, v2.vs, v2.e); return 1; }
     }
     for (const x of fs) if (x.w === 2 && x.e - x.vs >= 2) n += bustWalk(b, out, x.vs, x.e, depth + 1);
     return n;
@@ -484,10 +489,11 @@ var $done = function (r) {
       for (let p = s; (p = find(b, nb, p, e)) >= 0; p += nb.length) {
         let q = p + nb.length;
         while (q < e && (b[q] === 0x20 || b[q] === 0x3a)) q++;
+        if (b[q] >= 0x30 && b[q] <= 0x39) { let r = q; while (r < e && b[r] >= 0x30 && b[r] <= 0x39) r++; scramble(out, q, r); n++; continue; }
         if (b[q] !== 0x22) continue;
         let r = q + 1;
         while (r < e && b[r] !== 0x22 && r - q <= 512) r++;
-        if (r < e && b[r] === 0x22 && r > q + 1) { flipByte(out, r - 1); n++; }
+        if (r < e && b[r] === 0x22 && r > q + 1) { scramble(out, q + 1, r); n++; }
       }
     }
     return n;
