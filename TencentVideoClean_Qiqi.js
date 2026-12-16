@@ -1,5 +1,6 @@
-// txclean-v20261216-carousel18
-// Loon 兼容层 + 原样拼接 ZenmoFeiShi/Qx Txvideoad.js(QX 专用)
+// txclean-v20261216-self19
+// 腾讯视频净化·七七自建版（学爱奇艺净化思路：按接口分工、白名单保留、首模块轮播整删）
+// 与爱奇艺差异：腾讯是 trpc 二进制+缓存增量+登录个性化页，故加缓存标识删除逼全量下发
 // 映射:bodyBytes ↔ binary_body_mode 下的 Uint8Array body
 (function ($loonRequest, $loonResponse, $loonDone) {
 var $request = Object.assign({}, $loonRequest, { bodyBytes: $loonRequest.body });
@@ -35,6 +36,7 @@ var $done = function (r) {
     "/trpc.reward_ad_ssp.reward_judgment.pendant/GetRewardPendant",
     "/trpc.business_feeds.video_ad_ssp_feeds.ServerAdFeedsVideo/GetPersonalCenterAdData"
   ];
+  const CORE_FUNC = /(login|logout|pay|order|playinfo|getvideoinfo|videourl|drm|license|checktime|iaptype)/i;
   const JCE_TEEN_CONFIG = 89738;
   const JCE_PLAY_TIPS = 126577;
   const JCE_ROLL_ADS = [129278, 130273];
@@ -539,13 +541,41 @@ var $done = function (r) {
     }
     return null;
   }
+  let FEED_MODE = true;
+  function firstCarouselDrop(b, fs, depth) {
+    // 学爱奇艺删 focus 大屏卡：五分类第一个内容模块若是轮播形（>=3 大 slide）整删，
+    // 不依赖广告标记文字（登录态广告标记可能是标志位/图片，文字判定会漏）
+    if (!FEED_MODE || depth > 3) return null;
+    const byField = {};
+    for (const x of fs) if (x.w === 2 && x.e - x.vs > 600) (byField[x.f] = byField[x.f] || []).push(x);
+    for (const f in byField) {
+      const mods = byField[f];
+      if (mods.length < 3) continue;
+      const first = mods[0];
+      if (first.e - first.vs > 1048576) continue;
+      if (find(b, utf8("重磅热播"), first.vs, first.e) >= 0) continue;
+      if (KEEP_TITLES.some(t => find(b, utf8(t), first.vs, first.e) >= 0)) continue;
+      if (OP_TITLES.some(t => has(t, first.vs, first.e))) continue;
+      const kids = parse(b, first.vs, first.e);
+      if (!kids) continue;
+      const slides = slideGroup(b, kids, 0);
+      if (!slides || slides.length < 3) continue;
+      const grid = slides.filter(k => find(b, utf8("更新至"), k.vs, k.e) >= 0).length;
+      if (grid >= Math.ceil(slides.length / 2)) continue;
+      return first;
+    }
+    return null;
+  }
   function clean(b, s, e, depth) {
-    if (depth > 48 || !has(null, s, e)) return null;
+    if (depth > 40) return null;
     const fs = parse(b, s, e);
     if (!fs) return null;
     const edits = new Map();
+    const fc = firstCarouselDrop(b, fs, depth);
+    if (fc) edits.set(fc, DROP);
     for (const x of fs) {
-      if (x.w !== 2 || x.e - x.vs < 2 || !has(null, x.vs, x.e)) continue;
+      if (edits.has(x)) continue;
+      if (x.w !== 2 || x.e - x.vs < 2 || x.e - x.vs > 2097152) continue;
       const jl = jsonLeafClean(b, x);
       if (jl) { edits.set(x, jl); continue; }
       const kids = parse(b, x.vs, x.e);
@@ -578,7 +608,8 @@ var $done = function (r) {
         return rebuild(b, s, e, top, edits);
       }
     }
-    if (find(b, PC_PAGE, s, e) >= 0) {
+    FEED_MODE = find(b, PC_PAGE, s, e) < 0;
+    if (!FEED_MODE) {
       const f5 = top.find(x => x.f === 5 && x.w === 2 && find(b, PC_PAGE, x.vs, x.e) >= 0);
       if (f5) {
         const edits = new Map();
@@ -598,10 +629,16 @@ var $done = function (r) {
     if (total !== u8.length || 16 + hl > total) return null;
     return { hs: 16, he: 16 + hl };
   }
+  function frameFunc(u8, hs, he) {
+    const hd = parse(u8, hs, he), fn = hd && hd.find(x => x.f === 7 && x.w === 2);
+    return fn ? ascii(u8, fn.vs, fn.e) : null;
+  }
   function cleanFrame(u8, s, e) {
     if (e - s < 16 || u8[s] !== 0x09 || u8[s + 1] !== 0x30) return null;
     const total = u32(u8, s + 4), hl = (u8[s + 8] << 8) | u8[s + 9];
     if (total !== e - s || s + 16 + hl > e) return null;
+    const rfunc = frameFunc(u8, s + 16, s + 16 + hl);
+    if (rfunc && CORE_FUNC.test(rfunc)) return null;
     indexMarkers(u8, s + 16 + hl, e);
     const body = transform(u8, s + 16 + hl, e);
     if (!body) return null;
@@ -635,7 +672,6 @@ var $done = function (r) {
     return gz ? gzip(body) : body;
   }
   const ID_KEYS = ["data_identifier","dataIdentifier","cache_identifier","cacheIdentifier","cache_id","cacheId","etag","eTag","identifier","data_id","dataId","page_identifier","pageIdentifier","navi_identifier","config_identifier","update_identifier","refresh_id","version_id","data_version","page_version","cache_version","navi_version"];
-  const CORE_FUNC = /(login|logout|pay|order|playinfo|getvideoinfo|videourl|drm|license|checktime|iaptype)/i;
   function flipByte(out, p) {
     const c = out[p];
     if (c >= 0x30 && c <= 0x39) out[p] = 0x30 + ((c - 0x30 + 7) % 10);
@@ -644,19 +680,48 @@ var $done = function (r) {
     else out[p] = c ^ 1;
   }
   function scramble(out, s, e) { for (let p = s; p < e; p++) flipByte(out, p); }
+  const ID_KEY_RE = /(identifier|etag)/i;
+  const ID_KEY_RE2 = /(cache|data|page|navi|config|update|refresh)[_-]?(id|version|key|token)/i;
+  function isIdKey(key) {
+    if (!key || /device|user|uid|token|session|guid/i.test(key)) return false;
+    if (/^(page|tab|channel|category|module|video|content)_?id$/i.test(key)) return false;
+    return ID_KEYS.indexOf(key) >= 0 || ID_KEY_RE.test(key) || ID_KEY_RE2.test(key);
+  }
   function bustWalk(b, out, s, e, depth) {
+    // 兼容旧调用：返回扰动计数（JSON 形仍扰动，protobuf 形走 dropWalk 删除）
     if (depth > 14 || e - s < 2) return 0;
     const fs = parse(b, s, e);
     if (!fs || !fs.length) return 0;
     let n = 0;
-    const k1 = fs.find(x => x.f === 1 && x.w === 2), v2 = fs.find(x => x.f === 2 && x.w === 2), vn = fs.find(x => x.f === 2 && x.w === 0);
-    if (k1 && vn && !v2) { const key = ascii(b, k1.vs, k1.e); if (key && ID_KEYS.indexOf(key) >= 0 && vn.e > vn.vs) { out[vn.vs] ^= 1; return 1; } }
+    const k1 = fs.find(x => x.f === 1 && x.w === 2), v2 = fs.find(x => x.f === 2 && x.w === 2);
     if (k1 && v2 && v2.e > v2.vs && v2.e - v2.vs <= 512) {
       const key = ascii(b, k1.vs, k1.e);
-      if (key && ID_KEYS.indexOf(key) >= 0) { scramble(out, v2.vs, v2.e); return 1; }
+      if (isIdKey(key)) { scramble(out, v2.vs, v2.e); return 1; }
     }
     for (const x of fs) if (x.w === 2 && x.e - x.vs >= 2) n += bustWalk(b, out, x.vs, x.e, depth + 1);
     return n;
+  }
+  function dropWalk(b, s, e, depth) {
+    // 整条删除缓存标识 map 条目：字段不在，服务端只能全量下发（比扰动更彻底）
+    if (depth > 14 || e - s < 2) return null;
+    const fs = parse(b, s, e);
+    if (!fs || !fs.length) return null;
+    const edits = new Map();
+    for (const x of fs) {
+      if (x.w !== 2 || x.e - x.vs < 2) continue;
+      const kids = parse(b, x.vs, x.e);
+      if (kids && kids.length) {
+        const k1 = kids.find(z => z.f === 1 && z.w === 2);
+        const hasV = kids.some(z => z.f === 2);
+        if (k1 && hasV && kids.length <= 3) {
+          const key = ascii(b, k1.vs, k1.e);
+          if (isIdKey(key)) { edits.set(x, DROP); continue; }
+        }
+      }
+      const r = dropWalk(b, x.vs, x.e, depth + 1);
+      if (r) edits.set(x, lenField(x.f, r));
+    }
+    return rebuild(b, s, e, fs, edits);
   }
   function bustJson(b, out, s, e) {
     let n = 0;
@@ -701,10 +766,12 @@ var $done = function (r) {
       return gz ? gzip(out) : out;
     }
     if (CORE_FUNC.test(func)) return null;
-    const out = u8.slice();
-    const n = bustWalk(u8, out, fr.he, u8.length, 0) + bustJson(u8, out, fr.he, u8.length);
-    if (!n) return null;
-    return gz ? gzip(out) : out;
+    const dropped = dropWalk(u8, fr.he, u8.length, 0);
+    const base = dropped ? concat([u8.subarray(0, fr.he), dropped]) : u8.slice();
+    if (dropped) put32(base, 4, base.length);
+    const n = bustJson(base, base, fr.he, base.length);
+    if (!dropped && !n) return null;
+    return gz ? gzip(base) : base;
   }
 
   function jHead(b, p) {
