@@ -1,4 +1,4 @@
-// txclean-v20261216-tv22
+// txclean-v20261216-tv23
 // 腾讯视频净化·七七自建版（学爱奇艺净化思路：按接口分工、白名单保留、首模块轮播整删）
 // 与爱奇艺差异：腾讯是 trpc 二进制+缓存增量+登录个性化页，故加缓存标识删除逼全量下发
 // 映射:bodyBytes ↔ binary_body_mode 下的 Uint8Array body
@@ -19,7 +19,7 @@ var $done = function (r) {
   const TAB_CUT_WHITELIST = "0;2;4";
   const AD_ANY = ["AdResponseInfo", "InnerAdPromotionEventList", "InnerAdCommonPromotionEventActivityList", "LoadingConfig", "PreloadResourceInfo", "AdFeedInfo"];
   const DROP_MODULES = ["user_center_more_function"];
-  const OP_TITLES = ["金币中心","游戏福利","GOODS商城","免费领绿钻","免费领会员","摸鱼免费玩","个性装扮","我的金币","我的游戏","草场地订单","我的资产","免流量领会员","领权益送会员","体育VIP","JUMP卡上新","优惠宽带","更多"];
+  const OP_TITLES = ["金币中心","游戏福利","GOODS商城","免费领绿钻","免费领会员","摸鱼免费玩","个性装扮","我的金币","我的游戏","草场地订单","我的资产","免流量领会员","领权益送会员","体育VIP","JUMP卡上新","优惠宽带"];
   const KEEP_TITLES = ["帮助反馈","帮助与反馈","观看历史","下载","预约","加追","收藏","订单资产","设备","设置","专属客服"];
   const CAROUSEL_KEEP = ["帮助反馈","帮助与反馈","观看历史","专属客服"];
   const AD_MODULE_IDS = ["outerPaster"];
@@ -43,7 +43,7 @@ var $done = function (r) {
     "/trpc.business_feeds.video_ad_ssp_feeds.ServerAdFeedsVideo/GetPersonalCenterAdData"
   ];
   const CORE_FUNC = /(login|logout|pay|order|playinfo|getvideoinfo|videourl|drm|license|checktime|iaptype)/i;
-  const AD_FUNC_RE = /(ad_ssp|ssp_|slotad|feedad|bannerad|advert|getads|adservice|ad_service|splash|popup|pendant|kandian|promotion|promo_|reward_ad|carousel|banner|focuspic|focus_pic|rotation|toprecommend|top_recommend|personal.*ad|ad.*personal|[_./]ad[_./]|[_./]ads[_./]|creative.*slot|slot.*creative)/i;
+  const AD_FUNC_RE = /(ad_ssp|ssp_|slotad|feedad|bannerad|advert|getads|adservice|ad_service|splash|popup|pendant|kandian|reward_ad|personal.*ad|ad.*personal|[_./]ad[_./]|[_./]ads[_./]|creative.*slot|slot.*creative)/i;
   function isAdFunc(f){ return !!f && !CORE_FUNC.test(f) && (BLOCK_FUNCS.indexOf(f)>=0 || AD_FUNC_RE.test(f)); }
   const JCE_TEEN_CONFIG = 89738;
   const JCE_PLAY_TIPS = 126577;
@@ -428,13 +428,20 @@ var $done = function (r) {
     if (!slides) return idHit && hasAdLabel(b, x.vs, x.e);
     const gridCards = slides.filter(k => find(b, utf8("更新至"), k.vs, k.e) >= 0).length;
     if (gridCards >= Math.ceil(slides.length / 2)) return false;
-    if (idHit) return true;
-    if (hasAdLabel(b, x.vs, x.e)) return true;
-    if (has("查看完整视频", x.vs, x.e)) return true;
+    const adSlides = slides.filter(k => hasAdLabel(b, k.vs, k.e)).length;
+    const vidSlides = slides.filter(k => has("查看完整视频", k.vs, k.e)).length;
+    if (idHit && (adSlides > 0 || vidSlides > 0)) return true;
+    if (adSlides >= Math.ceil(slides.length / 2)) return true;
+    if (vidSlides >= Math.ceil(slides.length / 2)) return true;
+    return false;
+  }
+  function isContainer(kids) {
+    const cnt = {};
+    for (const k of kids) { cnt[k.f] = (cnt[k.f] || 0) + 1; if (cnt[k.f] >= 3 && k.w === 2 && k.e - k.vs > 200) return true; }
     return false;
   }
   function isAdElement(b, x, kids) {
-    if (has("立即下载", x.vs, x.e) && has("查看完整视频", x.vs, x.e) && find(b, utf8("广告"), x.vs, x.e) >= 0 && !CAROUSEL_KEEP.some(t => find(b, utf8(t), x.vs, x.e) >= 0) && find(b, utf8("重磅热播"), x.vs, x.e) < 0) return true;
+    if (x.e - x.vs < 524288 && !isContainer(kids) && has("立即下载", x.vs, x.e) && has("查看完整视频", x.vs, x.e) && find(b, utf8("广告"), x.vs, x.e) >= 0 && !CAROUSEL_KEEP.some(t => find(b, utf8(t), x.vs, x.e) >= 0) && find(b, utf8("重磅热播"), x.vs, x.e) < 0) return true;
     if (isCarouselModule(b, x, kids)) return true;
     if (x.e - x.vs < 1048576 && hasAdLabel(b, x.vs, x.e) && !hasKeep(b, x.vs, x.e) && find(b, utf8("重磅热播"), x.vs, x.e) < 0) {
       const cnt = {}; let container = false;
@@ -446,7 +453,7 @@ var $done = function (r) {
       for (const k of kids) { cnt[k.f] = (cnt[k.f] || 0) + 1; if (cnt[k.f] >= 3 && k.w === 2) container = true; }
       if (!container) return true;
     }
-    if (x.e - x.vs < 4194304 && has("立即下载", x.vs, x.e) && (has("了解详情", x.vs, x.e) || find(b, utf8("广告"), x.vs, x.e) >= 0) && !["帮助反馈","帮助与反馈","观看历史"].some(t => find(b, utf8(t), x.vs, x.e) >= 0)) return true;
+    if (x.e - x.vs < 524288 && !isContainer(kids) && has("立即下载", x.vs, x.e) && (has("了解详情", x.vs, x.e) || find(b, utf8("广告"), x.vs, x.e) >= 0) && !["帮助反馈","帮助与反馈","观看历史"].some(t => find(b, utf8(t), x.vs, x.e) >= 0)) return true;
     if (x.e - x.vs < 65536 && OP_TITLES.some(t => has(t, x.vs, x.e)) && !hasKeep(b, x.vs, x.e)) return true;
     for (const k of kids) {
       if (k.w !== 2 || (k.f !== 1 && k.f !== 2 && k.f !== 10)) continue;
@@ -575,12 +582,17 @@ var $done = function (r) {
       if (find(b, utf8("重磅热播"), first.vs, first.e) >= 0) continue;
       if (CAROUSEL_KEEP.some(t => find(b, utf8(t), first.vs, first.e) >= 0)) continue;
       if (OP_TITLES.some(t => has(t, first.vs, first.e))) continue;
+      const sig = ["carousel","Carousel","banner","Banner","focus_pic","focusPic","rotation","轮播"].some(m => has(m, first.vs, first.e)) || hasAdLabel(b, first.vs, first.e) || has("查看完整视频", first.vs, first.e) || has("立即下载", first.vs, first.e);
+      if (!sig) continue;
       const kids = parse(b, first.vs, first.e);
       if (!kids) continue;
       const slides = slideGroup(b, kids, 0);
       if (!slides || slides.length < 3) continue;
       const grid = slides.filter(k => find(b, utf8("更新至"), k.vs, k.e) >= 0).length;
       if (grid >= Math.ceil(slides.length / 2)) continue;
+      const adN = slides.filter(k => hasAdLabel(b, k.vs, k.e) || has("查看完整视频", k.vs, k.e) || has("立即下载", k.vs, k.e)).length;
+      const idHit = ["carousel","Carousel","banner","Banner","focus_pic","focusPic","rotation","轮播"].some(m => has(m, first.vs, first.e));
+      if (!idHit && adN < Math.ceil(slides.length / 2)) continue;
       return first;
     }
     return null;
