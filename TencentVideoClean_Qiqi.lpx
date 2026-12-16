@@ -1,5 +1,5 @@
 #!name = 腾讯视频净化·七七版
-#!desc = 最新版 v1.31（支持腾讯视频 9.04.90，9.04.66 及以前底栏只留首页/会员/我的，需冷启动两次）：去开屏/前贴/暂停广告、首页信息流广告，精简详情页和个人中心。脚本 Hey-sayiwanna v1.31，引用走 jsDelivr 镜像。MITM 证书需信任并开启屏蔽 QUIC；同类净化插件只开这一个。
+#!desc = 最新版 v1.31（支持腾讯视频 9.04.90；9.04.66 及以前底栏只留首页/会员/我的，需冷启动两次，9.04.80 起底栏固定 5 格、只把周边换好片）：去开屏/前贴/暂停广告、首页信息流广告，精简详情页和个人中心。脚本 Hey-sayiwanna v1.31，引用走 jsDelivr 镜像。生效前提：MITM 证书已安装并信任、屏蔽 QUIC 开；本地规则不得 REJECT iacc.qq.com、不得把腾讯 HTTPDNS(119.29.29.0/24)设 DIRECT（本地规则优先于插件，会让脚本没机会跑）；同类净化插件只开这一个。
 #!author = Qiqi (script by Hey-sayiwanna)
 #!icon = https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/8e/bf/e0/8ebfe099-7235-39be-4444-909647de4d93/AppIcon-0-0-1x_U007epad-0-1-0-0-sRGB-85-220.png/512x512bb.jpg
 #!homepage = https://github.com/Hey-sayiwanna/Surge-Modules
@@ -7,6 +7,8 @@
 #!tag = 去广告
 
 [Rule]
+# 腾讯 HTTPDNS：拒绝后 App 改用系统 DNS，域名才进得了 MitM/脚本（上游模块同款；本地规则若把 119.29.29.0/24 设 DIRECT 会压过本条，须删本地那条）
+IP-CIDR,119.29.29.98/32,REJECT,no-resolve
 # 阻断需解密接口的 QUIC，防止 HTTP/3 绕过 MitM
 AND,((DOMAIN,i.video.qq.com),(PROTOCOL,QUIC)),REJECT
 AND,((DOMAIN,iacc.qq.com),(PROTOCOL,QUIC)),REJECT
@@ -33,9 +35,9 @@ DOMAIN,pgdt.gtimg.cn,REJECT
 DOMAIN,vi.bls.mdt.qq.com,REJECT
 
 [Script]
-http-request ^https?:\/\/i\.video\.qq\.com\/(?:\?.*)?$ script-path=https://cdn.jsdelivr.net/gh/Hey-sayiwanna/Surge-Modules@main/TencentVideo/Txvideoad.surge.v1.31.js, requires-body=true, binary-body-mode=true, timeout=10, argument="tabbar=自动", tag=腾讯视频请求净化
-http-response ^https?:\/\/(?:i\.video\.qq\.com\/|iacc\.qq\.com\/|config\.ab\.qq\.com\/tab\/GetTabRemoteConfig)(?:\?.*)?$ script-path=https://cdn.jsdelivr.net/gh/Hey-sayiwanna/Surge-Modules@main/TencentVideo/Txvideoad.surge.v1.31.js, requires-body=true, binary-body-mode=true, timeout=10, argument="tabbar=自动", tag=腾讯视频界面净化
-http-response ^https:\/\/rdelivery\.qq\.com\/v1\/sdkconfig\/get(?:\?.*)?$ script-path=https://cdn.jsdelivr.net/gh/Hey-sayiwanna/Surge-Modules@main/TencentVideo/Txvideoad.surge.v1.31.js, requires-body=true, timeout=10, argument="tabbar=自动", tag=腾讯视频广告配置净化
+http-request ^https?:\/\/i\.video\.qq\.com\/(?:\?.*)?$ script-path=https://cdn.jsdelivr.net/gh/Hey-sayiwanna/Surge-Modules@main/TencentVideo/Txvideoad.surge.v1.31.js, requires-body=true, binary-body-mode=true, max-size=524288, timeout=10, argument="tabbar=自动", tag=腾讯视频请求净化
+http-response ^https?:\/\/(?:i\.video\.qq\.com\/|iacc\.qq\.com\/|config\.ab\.qq\.com\/tab\/GetTabRemoteConfig)(?:\?.*)?$ script-path=https://cdn.jsdelivr.net/gh/Hey-sayiwanna/Surge-Modules@main/TencentVideo/Txvideoad.surge.v1.31.js, requires-body=true, binary-body-mode=true, max-size=2097152, timeout=10, argument="tabbar=自动", tag=腾讯视频界面净化
+http-response ^https:\/\/rdelivery\.qq\.com\/v1\/sdkconfig\/get(?:\?.*)?$ script-path=https://cdn.jsdelivr.net/gh/Hey-sayiwanna/Surge-Modules@main/TencentVideo/Txvideoad.surge.v1.31.js, requires-body=true, max-size=262144, timeout=10, argument="tabbar=自动", tag=腾讯视频广告配置净化
 
 [Mitm]
 hostname = i.video.qq.com, iacc.qq.com, config.ab.qq.com, rdelivery.qq.com
