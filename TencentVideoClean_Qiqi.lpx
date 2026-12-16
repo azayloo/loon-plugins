@@ -1,5 +1,5 @@
 #!name=腾讯视频净化
-#!desc=去除开屏广告、视频播放前广告、底部多余 Tab 栏、我的页面美化、我的界面顶部广告（转自 ZenmoFeiShi/Qx TxvideoAD.snippet 2026-10-27；七七按 MaYIHEI 版一比一自托管复刻，防原链接过期，规则/脚本/MITM 与原版一致；bust13 修我的页缓存回填：标识全值扰动+键名扩面+运营列标题清理）
+#!desc=去除开屏广告、视频播放前广告、底部多余 Tab 栏、我的页面美化、我的界面顶部广告（转自 ZenmoFeiShi/Qx TxvideoAD.snippet 2026-10-27；七七按 MaYIHEI 版一比一自托管复刻，防原链接过期，规则/脚本/MITM 与原版一致；bust14 修开屏预加载回填+我的页广告卡与整列）
 #!author=ZenmoFeiShi
 #!homepage=https://github.com/ZenmoFeiShi/Qx
 #!icon=https://cdn.jsdelivr.net/gh/MaYIHEI/pin@main/app/tenvideo.png
@@ -11,14 +11,14 @@ DOMAIN,iacc.stgw.qq.com,REJECT
 DOMAIN,tacc.video.qq.com,REJECT
 
 [Script]
-request if ${url} ~= /^https?:\/\/i\.video\.qq\.com\/(?:\?.*)?$/ then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@a065478e2760f7562387c48f51ff17995ab8fa03/TencentVideoClean_Qiqi.js") with requires_body=true, binary_body_mode=true, tag="腾讯视频净化·请求"
-response if ${url} ~= /^https?:\/\/i\.video\.qq\.com\/(?:\?.*)?$/ then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@a065478e2760f7562387c48f51ff17995ab8fa03/TencentVideoClean_Qiqi.js") with requires_body=true, binary_body_mode=true, tag="腾讯视频净化·播放"
-response if ${url} ~= /^https?:\/\/iacc\.qq\.com\/(?:\?.*)?$/ then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@a065478e2760f7562387c48f51ff17995ab8fa03/TencentVideoClean_Qiqi.js") with requires_body=true, binary_body_mode=true, tag="腾讯视频净化·开屏"
-response if ${url} ~= /^https?:\/\/config\.ab\.qq\.com\/tab\/GetTabRemoteConfig(?:\?.*)?$/ then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@a065478e2760f7562387c48f51ff17995ab8fa03/TencentVideoClean_Qiqi.js") with requires_body=true, binary_body_mode=true, tag="腾讯视频净化·Tab"
-response if ${url} ~= /^https:\/\/rdelivery\.qq\.com\/v1\/sdkconfig\/get(?:\?.*)?$/ then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@a065478e2760f7562387c48f51ff17995ab8fa03/TencentVideoClean_Qiqi.js") with requires_body=true, tag="腾讯视频净化·配置"
+request if ${url} ~= /^https?:\/\/i\.video\.qq\.com\/(?:\?.*)?$/ then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@f3c4a5ea903db4f458f899c276806a5c6da70987/TencentVideoClean_Qiqi.js") with requires_body=true, binary_body_mode=true, tag="腾讯视频净化·请求"
+response if ${url} ~= /^https?:\/\/i\.video\.qq\.com\/(?:\?.*)?$/ then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@f3c4a5ea903db4f458f899c276806a5c6da70987/TencentVideoClean_Qiqi.js") with requires_body=true, binary_body_mode=true, tag="腾讯视频净化·播放"
+response if ${url} ~= /^https?:\/\/iacc\.qq\.com\/(?:\?.*)?$/ then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@f3c4a5ea903db4f458f899c276806a5c6da70987/TencentVideoClean_Qiqi.js") with requires_body=true, binary_body_mode=true, tag="腾讯视频净化·开屏"
+response if ${url} ~= /^https?:\/\/config\.ab\.qq\.com\/tab\/GetTabRemoteConfig(?:\?.*)?$/ then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@f3c4a5ea903db4f458f899c276806a5c6da70987/TencentVideoClean_Qiqi.js") with requires_body=true, binary_body_mode=true, tag="腾讯视频净化·Tab"
+response if ${url} ~= /^https:\/\/rdelivery\.qq\.com\/v1\/sdkconfig\/get(?:\?.*)?$/ then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@f3c4a5ea903db4f458f899c276806a5c6da70987/TencentVideoClean_Qiqi.js") with requires_body=true, tag="腾讯视频净化·配置"
 
-request if ${url} ~= /^https?:\/\/api6\.poll\.video\.qq\.com\/(?:\?.*)?$/ then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@a065478e2760f7562387c48f51ff17995ab8fa03/TencentVideoClean_Qiqi.js") with requires_body=true, binary_body_mode=true, tag="腾讯视频净化·轮询请求"
-response if ${url} ~= /^https?:\/\/api6\.poll\.video\.qq\.com\/(?:\?.*)?$/ then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@a065478e2760f7562387c48f51ff17995ab8fa03/TencentVideoClean_Qiqi.js") with requires_body=true, binary_body_mode=true, tag="腾讯视频净化·轮询响应"
+request if ${url} ~= /^https?:\/\/api6\.poll\.video\.qq\.com\/(?:\?.*)?$/ then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@f3c4a5ea903db4f458f899c276806a5c6da70987/TencentVideoClean_Qiqi.js") with requires_body=true, binary_body_mode=true, tag="腾讯视频净化·轮询请求"
+response if ${url} ~= /^https?:\/\/api6\.poll\.video\.qq\.com\/(?:\?.*)?$/ then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@f3c4a5ea903db4f458f899c276806a5c6da70987/TencentVideoClean_Qiqi.js") with requires_body=true, binary_body_mode=true, tag="腾讯视频净化·轮询响应"
 
 [MITM]
 hostname = i.video.qq.com, iacc.qq.com, config.ab.qq.com, rdelivery.qq.com, api6.poll.video.qq.com
