@@ -1,4 +1,4 @@
-// txclean-v20261216-carousel10 龍爺要求所有广告入口全屏蔽且不影响使用:广告域名全拦(gdt/dp3/mdt/mazu/pgdt/gdtimg/sdk.e等,见插件[Rule])+请求侧广告函数全拦(splash/popup/dialog/pendant/touchpoint/promotion/reward_ad/vip_ad/banner/carousel/slot/feed/search/download/personal广告/ad_ssp/advert等)+响应侧强信号扩(广告+行动词/is_ad/ad_type/sponsored/promotional/creative+landing)+JSON广告对象扩判;核心护栏:login/pay/order/playinfo/videoinfo/getNaviPage/GetTabList不拦,播放/登录/搜索/下滑/历史/下载保留
+// txclean-v20261216-ref11 龍爺要求所有广告入口全屏蔽且不影响使用:广告域名全拦(gdt/dp3/mdt/mazu/pgdt/gdtimg/sdk.e等,见插件[Rule])+请求侧广告函数全拦(splash/popup/dialog/pendant/touchpoint/promotion/reward_ad/vip_ad/banner/carousel/slot/feed/search/download/personal广告/ad_ssp/advert等)+响应侧强信号扩(广告+行动词/is_ad/ad_type/sponsored/promotional/creative+landing)+JSON广告对象扩判;核心护栏:login/pay/order/playinfo/videoinfo/getNaviPage/GetTabList不拦,播放/登录/搜索/下滑/历史/下载保留
 // Loon 兼容层 + 原样拼接 ZenmoFeiShi/Qx Txvideoad.js(QX 专用)
 // 映射:bodyBytes ↔ binary_body_mode 下的 Uint8Array body
 (function ($loonRequest, $loonResponse, $loonDone) {
@@ -394,6 +394,16 @@ var $done = function (r) {
     const w = parse(b, k.vs, k.e);
     return !!w && w.some(z => z.f === 2 && z.w === 2 && anyName(b, z.vs, z.e));
   }
+  function exactAdLabel(b, s, e, depth) {
+    const ks = parse(b, s, e); if (!ks) return false;
+    for (const k of ks) {
+      if (k.w !== 2) continue;
+      const t = text(b, k.vs, k.e);
+      if (t === "广告" || t === "广告·" || /^广告[·・|]/.test(t || "")) return true;
+      if (depth > 0 && k.e - k.vs > 8 && exactAdLabel(b, k.vs, k.e, depth - 1)) return true;
+    }
+    return false;
+  }
   function isAdElement(b, x, kids) {
     for (const k of kids) {
       if (k.w !== 2 || (k.f !== 1 && k.f !== 2 && k.f !== 10)) continue;
@@ -427,6 +437,7 @@ var $done = function (r) {
     const cardKids = kids.filter(k => k.f === 1 && k.w === 2 && (() => { const kk = parse(b, k.vs, k.e); return kk && kk.some(z => z.f === 2 && z.w === 2 && ascii(b, z.vs, z.e)); })());
     if (x.e - x.vs < 300000 && maxRep < 3) {
       const keepF = anyKeep(b, x.vs, x.e);
+      if (!keepF && cardKids.length < 4 && exactAdLabel(b, x.vs, x.e, 3)) return true;
       if (!keepF && has("点击查看更多", x.vs, x.e) && has("了解详情", x.vs, x.e)) return true;
       if (!keepF && has("广告创意", x.vs, x.e)) return true;
       if (!keepF && has("pb.AdFeed", x.vs, x.e)) return true;
@@ -984,7 +995,9 @@ var $done = function (r) {
       }
       if (host === "rdelivery.qq.com") {
         const s = typeof $response.body === "string" ? $response.body : "";
-        const o = /"tab_gray"\s*:\s*true/.test(s) ? s.replace(/("tab_gray"\s*:\s*)true/, "$1false") : null;
+        let o = /"tab_gray"\s*:\s*true/.test(s) ? s.replace(/("tab_gray"\s*:\s*)true/, "$1false") : s;
+        try { const j = JSON.parse(o); const kill = v => { if (Array.isArray(v)) return v.forEach(kill); if (v && typeof v === "object") for (const k of Object.keys(v)) { if (/(^|_)(ad|ads|splash|popup|pendant|banner|carousel|promotion)(_|$)|ad_?sdk|sdk_?ad/i.test(k) && (typeof v[k] === "number" || typeof v[k] === "boolean")) v[k] = typeof v[k] === "boolean" ? false : 0; else kill(v[k]); } }; kill(j); o = JSON.stringify(j); } catch (x) {}
+        if (o === s) o = null;
         $done(o ? { body: o } : {});
         return;
       }
