@@ -1,4 +1,4 @@
-// txclean-v20261216-bust14
+// txclean-v20261216-bust15
 // Loon 兼容层 + 原样拼接 ZenmoFeiShi/Qx Txvideoad.js(QX 专用)
 // 映射:bodyBytes ↔ binary_body_mode 下的 Uint8Array body
 (function ($loonRequest, $loonResponse, $loonDone) {
@@ -345,6 +345,11 @@ var $done = function (r) {
     return !!w && w.some(z => z.f === 2 && z.w === 2 && anyName(b, z.vs, z.e));
   }
   function isAdElement(b, x, kids) {
+    if (x.e - x.vs < 65536 && has("了解详情", x.vs, x.e) && find(b, utf8("广告"), x.vs, x.e) >= 0 && !["帮助反馈","帮助与反馈","观看历史"].some(t => find(b, utf8(t), x.vs, x.e) >= 0)) {
+      const cnt = {}; let container = false;
+      for (const k of kids) { cnt[k.f] = (cnt[k.f] || 0) + 1; if (cnt[k.f] >= 3 && k.w === 2) container = true; }
+      if (!container) return true;
+    }
     if (x.e - x.vs < 131072 && has("立即下载", x.vs, x.e) && (has("了解详情", x.vs, x.e) || find(b, utf8("广告"), x.vs, x.e) >= 0) && !["帮助反馈","帮助与反馈","观看历史"].some(t => find(b, utf8(t), x.vs, x.e) >= 0)) return true;
     if (x.e - x.vs < 65536 && OP_TITLES.some(t => has(t, x.vs, x.e)) && !KEEP_TITLES.some(t => find(b, utf8(t), x.vs, x.e) >= 0)) return true;
     for (const k of kids) {
