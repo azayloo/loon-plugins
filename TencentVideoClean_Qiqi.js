@@ -1,3 +1,4 @@
+// txclean-v20261216-mypage 我的页广告清理
 // Loon 兼容层 + 原样拼接 ZenmoFeiShi/Qx Txvideoad.js(QX 专用)
 // 映射:bodyBytes ↔ binary_body_mode 下的 Uint8Array body
 (function ($loonRequest, $loonResponse, $loonDone) {
@@ -355,7 +356,8 @@ var $done = function (r) {
     const f1 = kids.find(k => k.f === 1 && k.w === 2), f2 = kids.find(k => k.f === 2 && k.w === 2);
     if (f1 && f2 && f2.e - f2.vs > 3 && f2.e - f2.vs < 64) {
       const t = ascii(b, f2.vs, f2.e), id = ascii(b, f1.vs, f1.e);
-      if (t && id && DROP_MODULES.indexOf(t) >= 0 && /\.\d+\.\d+$/.test(id)) return true;
+      if (t && DROP_MODULES.indexOf(t) >= 0) return true;
+      if (id && DROP_MODULES.indexOf(id) >= 0) return true;
       if (t && id !== null && /^[a-z0-9_]+$/.test(t) && /(^ad_|_ad_|_ad$)/.test(t) && (id === "" || /\.\d+\.\d+$/.test(id))) return true;
     }
     if ((!f1 || f1.e === f1.vs || AD_MODULE_IDS.indexOf(ascii(b, f1.vs, f1.e)) >= 0) && has("AdFeedInfo", x.vs, x.e) && adAtPath(b, kids)) return true;
@@ -436,7 +438,11 @@ var $done = function (r) {
       if (f5) {
         const edits = new Map();
         for (const x of top) if (x.w === 2 && x !== f5 && find(b, AD_FEED, x.vs, x.e) >= 0) edits.set(x, DROP);
-        if (edits.size) return rebuild(b, s, e, top, edits);
+        const mid = edits.size ? rebuild(b, s, e, top, edits) : null;
+        if (mid) {
+          indexMarkers(mid, 0, mid.length);
+          return clean(mid, 0, mid.length, 0) || mid;
+        }
       }
     }
     return clean(b, s, e, 0);
