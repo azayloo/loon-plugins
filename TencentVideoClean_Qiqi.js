@@ -1,4 +1,4 @@
-// txclean-v20261216-feed7 小包证据(15:29 i.video两条POST下载348/402B无大包):旧击穿条件过严(getNaviPage+page_id+bottom/personal_center)+整值换时间戳疑判无效;改任意请求含data_identifier类键即触发,只翻值末字符保格式长度,双通道都击穿,登录/播放/支付/开屏函数不碰
+// txclean-v20261216-feed8 feed7实机各频道仍全是广告:漏口①非trpc帧/多帧拼接响应只认个人中心直接放行,feed广告不清理;②含JSON子字段的广告卡被hasJsonKid排除,JSON单对象广告不自删;③顶部轮播广告无点击查看更多组合,强信号不足。改多帧逐帧清理+非帧有广告标记即清理+强信号扩(ad_info/advertiser/sponsored/ad_label/creative)+JSON广告对象自删
 // Loon 兼容层 + 原样拼接 ZenmoFeiShi/Qx Txvideoad.js(QX 专用)
 // 映射:bodyBytes ↔ binary_body_mode 下的 Uint8Array body
 (function ($loonRequest, $loonResponse, $loonDone) {
@@ -19,7 +19,7 @@ var $done = function (r) {
   let IN_PC = false;
   const AD_MODULE_IDS = ["outerPaster"];
   const POPUP_RE = /(popup|dialog|pendant|float_window|floatwindow|splash|highlight_popup|kandian)/i;
-  const MARKERS = ["AdFeedInfo", "AdResponseInfo", "InnerAd", "LoadingConfig", "PreloadResourceInfo", "GetTabListRsp", "_ad", "teenager_popup_ctrl", "pb.AdFeed", "popup", "Popup", "dialog", "Dialog", "pendant", "float_window", "splash", "Splash", "看点", "点击查看更多", "了解详情", "广告创意", "ad_info", "is_ad", "ad_type", "advertiser", "feed_ad", "banner_ad", "AdFeed", "advert"].concat(DROP_MODULES).concat(OP_TITLES);
+  const MARKERS = ["AdFeedInfo", "AdResponseInfo", "InnerAd", "LoadingConfig", "PreloadResourceInfo", "GetTabListRsp", "_ad", "teenager_popup_ctrl", "pb.AdFeed", "popup", "Popup", "dialog", "Dialog", "pendant", "float_window", "splash", "Splash", "看点", "点击查看更多", "了解详情", "广告创意", "ad_info", "is_ad", "ad_type", "advertiser", "feed_ad", "banner_ad", "AdFeed", "advert", "ad_label", "ad_mark", "adMark", "sponsored", "creative_id", "creative_info", "advertiser_id", "landing_url", "landing_page", "promotion_info", "ad_click", "is_advertisement", "slot_id", "ad_slot", "carousel_ad", "bannerAd", "feedAd"].concat(DROP_MODULES).concat(OP_TITLES);
   const BLOCK_FUNCS = [
     "/trpc.business_splash.ad_ssp_splash.splashService/GetSplashPreload",
     "/trpc.business_splash.ad_ssp_splash.splashService/GetSplashRealtimePoll",
@@ -406,7 +406,7 @@ var $done = function (r) {
       const t = ascii(b, f2.vs, f2.e), id = ascii(b, f1.vs, f1.e);
       if (t && DROP_MODULES.indexOf(t) >= 0) return true;
       if (id && DROP_MODULES.indexOf(id) >= 0) return true;
-      if (t && id !== null && /^[a-z0-9_]+$/.test(t) && /(^ad_|_ad_|_ad$|feed_ad|banner_ad|carousel_ad|advert)/.test(t) && (id === "" || /\.\d+\.\d+$/.test(id))) return true;
+      if (t && /^[a-z0-9_]+$/.test(t) && /(^ad_|_ad_|_ad$|feed_ad|banner_ad|carousel_ad|advert)/.test(t)) return true;
     }
     if (f1 && f2) {
       const t2 = ascii(b, f2.vs, f2.e), id2 = ascii(b, f1.vs, f1.e);
@@ -419,13 +419,18 @@ var $done = function (r) {
     if (f6 && FEED_MODULE_TAGS.indexOf(ascii(b, f6.vs, f6.e)) >= 0 && has("AdFeedInfo", x.vs, x.e) && adOnlyAtPath(b, kids)) return true;
     // 首页/各频道信息流广告卡与顶部轮播广告:内嵌在feed响应里,
     // 强信号组合判定,限元素大小避免误删含正常内容的父模块(父模块靠递归清子卡)
-    const hasJsonKid = kids.some(k => k.w === 2 && k.e > k.vs && (b[k.vs] === 0x7b || b[k.vs] === 0x5b));
-    if (x.e - x.vs < 60000 && !hasJsonKid) {
+    // feed8:含JSON子字段的广告卡此前被排除整卡漏清;强信号卡级判定不再排除JSON子字段,
+    // 父模块靠大小上限+保留标题护住,递归清子卡。顶部轮播广告无点击查看更多组合,
+    // 靠ad_info/advertiser/sponsored/ad_label等强信号单独判定。
+    const cardKids = kids.filter(k => k.f === 1 && k.w === 2 && (() => { const kk = parse(b, k.vs, k.e); return kk && kk.some(z => z.f === 2 && z.w === 2 && ascii(b, z.vs, z.e)); })());
+    if (x.e - x.vs < 120000 && cardKids.length < 2) {
       const keepF = anyKeep(b, x.vs, x.e);
       if (!keepF && has("点击查看更多", x.vs, x.e) && has("了解详情", x.vs, x.e)) return true;
       if (!keepF && has("广告创意", x.vs, x.e)) return true;
       if (!keepF && has("pb.AdFeed", x.vs, x.e)) return true;
-      if (!keepF && has("AdFeedInfo", x.vs, x.e) && (has("advertiser", x.vs, x.e) || has("ad_info", x.vs, x.e) || has("is_ad", x.vs, x.e))) return true;
+      if (!keepF && x.e - x.vs < 60000 && (has("ad_info", x.vs, x.e) || has("advertiser", x.vs, x.e) || has("sponsored", x.vs, x.e) || has("ad_label", x.vs, x.e) || has("ad_mark", x.vs, x.e) || has("is_advertisement", x.vs, x.e))) return true;
+      if (!keepF && x.e - x.vs < 30000 && has("AdFeedInfo", x.vs, x.e)) return true;
+      if (!keepF && has("creative_id", x.vs, x.e) && (has("landing_url", x.vs, x.e) || has("landing_page", x.vs, x.e) || has("ad_click", x.vs, x.e))) return true;
     }
     if (IN_PC) {
       const hasKeep = anyKeep(b, x.vs, x.e);
@@ -478,7 +483,7 @@ var $done = function (r) {
       for (const it of v) {
         let str = JSON.stringify(it) || "";
         try { str += decodeURIComponent(str); } catch (e) {}
-        const hasAd = (str.indexOf("点击查看更多") >= 0 && str.indexOf("了解详情") >= 0) || str.indexOf("广告创意") >= 0 || /"is_ad"\s*:\s*(1|true)/.test(str) || str.indexOf("\"ad_info\"") >= 0 || str.indexOf("pb.AdFeed") >= 0;
+        const hasAd = (str.indexOf("点击查看更多") >= 0 && str.indexOf("了解详情") >= 0) || str.indexOf("广告创意") >= 0 || /"is_ad"\s*:\s*(1|true)/.test(str) || str.indexOf("\"ad_info\"") >= 0 || str.indexOf("pb.AdFeed") >= 0 || str.indexOf("\"advertiser\"") >= 0 || str.indexOf("\"sponsored\"") >= 0 || str.indexOf("\"ad_label\"") >= 0 || /"is_advertisement"\s*:\s*(1|true)/.test(str);
         const hasOp = hasAd || OP_TITLES.some(t => str.indexOf(t) >= 0) || str.indexOf("user_center_more_function") >= 0 || str.indexOf("pb.AdFeed") >= 0 || /"[^"]*(popup|dialog|pendant|float_window|splash|kandian)[^"]*"\s*:/i.test(str) || (str.indexOf("看点") >= 0 && /popup|dialog|float/i.test(str));
         const hasKeep = KEEP_TITLES.some(t => str.indexOf(t) >= 0);
         if (hasOp && !hasKeep && str.length < 20000) { changed = true; continue; }
@@ -489,6 +494,10 @@ var $done = function (r) {
       return { v: out, changed: changed };
     }
     if (v && typeof v === "object") {
+      // JSON单对象本身是广告(轮播/卡片以对象下发)时自删为空对象,此前只删数组元素
+      const self = JSON.stringify(v) || "";
+      const directAd = v.is_ad === 1 || v.is_ad === true || v.is_advertisement === 1 || v.is_advertisement === true || "ad_info" in v || "advertiser" in v || "ad_label" in v;
+      if (directAd && self.length < 60000 && !KEEP_TITLES.some(t => self.indexOf(t) >= 0)) return { v: {}, changed: true };
       let changed = false;
       const out = {};
       for (const k of Object.keys(v)) {
@@ -506,7 +515,7 @@ var $done = function (r) {
     while (vs < x.e && (b[vs] === 0x20 || b[vs] === 0x09 || b[vs] === 0x0a || b[vs] === 0x0d)) vs++;
     const c = b[vs];
     if (c !== 0x7b && c !== 0x5b) return null;
-    if (!IN_PC && !has("点击查看更多", x.vs, x.e) && !has("广告创意", x.vs, x.e) && !has("is_ad", x.vs, x.e) && !has("ad_info", x.vs, x.e) && !has("popup", x.vs, x.e) && !has("Popup", x.vs, x.e) && !has("dialog", x.vs, x.e) && !has("pendant", x.vs, x.e) && !has("float_window", x.vs, x.e) && !has("看点", x.vs, x.e)) return null;
+    if (!IN_PC && !has("点击查看更多", x.vs, x.e) && !has("广告创意", x.vs, x.e) && !has("is_ad", x.vs, x.e) && !has("ad_info", x.vs, x.e) && !has("advertiser", x.vs, x.e) && !has("sponsored", x.vs, x.e) && !has("ad_label", x.vs, x.e) && !has("popup", x.vs, x.e) && !has("Popup", x.vs, x.e) && !has("dialog", x.vs, x.e) && !has("pendant", x.vs, x.e) && !has("float_window", x.vs, x.e) && !has("看点", x.vs, x.e)) return null;
     if (IN_PC && !anyOp(b, x.vs, x.e) && !has("user_center_more_function", x.vs, x.e) && !has("pb.AdFeed", x.vs, x.e) && !has("popup", x.vs, x.e)) return null;
     const js = text(b, x.vs, x.e);
     if (!js) return null;
@@ -590,25 +599,60 @@ var $done = function (r) {
   function onTrpcResponse(raw) {
     let u8 = raw, gz = false;
     if (u8[0] === 0x1f && u8[1] === 0x8b) { u8 = gunzip(u8); gz = true; }
-    const fr = trpcFrame(u8);
-    if (!fr) {
-      indexMarkers(u8, 0, u8.length);
-      const pcMark = find(u8, utf8("personal_center"), 0, u8.length) >= 0 || find(u8, utf8("user_center_more_function"), 0, u8.length) >= 0 || (hasTitle(u8, "观看历史", 0, u8.length) && hasTitle(u8, "帮助反馈", 0, u8.length));
-      if (!pcMark || opCount(u8, 0, u8.length) < 3) return null;
-      const body = transform(u8, 0, u8.length);
-      if (!body) return null;
-      return gz ? gzip(body) : body;
+    // feed8:多帧拼接时trpcFrame要求total==全长而失败,旧逻辑只认个人中心直接放行,
+    // 各频道feed广告整包漏清。逐帧切分清理;非帧响应有广告/运营标记也清理。
+    const frames = [];
+    let pos = 0;
+    while (pos + 16 <= u8.length && u8[pos] === 0x09 && u8[pos + 1] === 0x30) {
+      const total = u32(u8, pos + 4), hl = (u8[pos + 8] << 8) | u8[pos + 9];
+      if (total < 16 + hl || pos + total > u8.length) break;
+      frames.push({ s: pos, he: pos + 16 + hl, e: pos + total });
+      pos += total;
     }
-    indexMarkers(u8, fr.he, u8.length);
-    const body = transform(u8, fr.he, u8.length);
+    if (frames.length && pos === u8.length) {
+      let changed = false;
+      const parts = [];
+      for (const fr of frames) {
+        indexMarkers(u8, fr.he, fr.e);
+        const body = transform(u8, fr.he, fr.e);
+        if (!body) { parts.push(u8.subarray(fr.s, fr.e)); continue; }
+        changed = true;
+        const out = concat([u8.subarray(fr.s, fr.he), body]);
+        put32(out, 4, out.length);
+        parts.push(out);
+      }
+      if (!changed) return null;
+      const all = concat(parts);
+      return gz ? gzip(all) : all;
+    }
+    indexMarkers(u8, 0, u8.length);
+    if (!has(null, 0, u8.length) && !anyOp(u8, 0, u8.length)) return null;
+    const body = transform(u8, 0, u8.length);
     if (!body) return null;
-    const out = concat([u8.subarray(0, fr.he), body]);
-    put32(out, 4, out.length);
-    return gz ? gzip(out) : out;
+    return gz ? gzip(body) : body;
   }
   function onTrpcRequest(raw, blockOnly) {
     let u8 = raw, gz = false;
     if (u8[0] === 0x1f && u8[1] === 0x8b) { u8 = gunzip(u8); gz = true; }
+    // 多帧拼接请求逐帧处理(广告函数可能在后续帧)
+    if (u8.length >= 16 && u8[0] === 0x09 && u8[1] === 0x30) {
+      const total0 = u32(u8, 4);
+      if (total0 >= 16 && total0 < u8.length) {
+        const parts = [];
+        let pos = 0, changed = false;
+        while (pos + 16 <= u8.length && u8[pos] === 0x09 && u8[pos + 1] === 0x30) {
+          const t = u32(u8, pos + 4);
+          if (t < 16 || pos + t > u8.length) break;
+          const r = onTrpcRequest(u8.subarray(pos, pos + t), blockOnly);
+          if (r) changed = true;
+          parts.push(r || u8.subarray(pos, pos + t));
+          pos += t;
+        }
+        if (changed && pos === u8.length) { const all = concat(parts); return gz ? gzip(all) : all; }
+        if (pos !== u8.length) return null;
+        return null;
+      }
+    }
     const fr = trpcFrame(u8);
     if (!fr) return null;
     const hd = parse(u8, fr.hs, fr.he), fn = hd && hd.find(x => x.f === 7 && x.w === 2);
