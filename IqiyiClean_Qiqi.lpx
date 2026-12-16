@@ -43,5 +43,7 @@ response if ${url} ~= /^https?:\/\/[^\/]*\.iqiyi\.com\/[^?]*\/(bottom_theme|home
 response if ${url} ~= /^https?:\/\/search\.video\.iqiyi\.com\/q\?/i then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/IqiyiClean_Qiqi.js") with tag="爱奇艺搜索框填充词", timeout=60, requires_body=true
 response if ${url} ~= /^https?:\/\/(kjp|t7z)\.cupid\.iqiyi\.com\/mixer\?/i then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/IqiyiClean_Qiqi.js") with tag="爱奇艺开屏广告", timeout=60, requires_body=true
 
+response if ${url} ~= /^https?:\/\/iface2\.iqiyi\.com\/fusion\/3\.0\/bundle\/common\?/i then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/IqiyiClean_Qiqi.js") with tag="爱奇艺底栏配置", timeout=60, requires_body=true
+
 [MITM]
 hostname = -i.vip.iqiyi.com, *.iqiyi.com

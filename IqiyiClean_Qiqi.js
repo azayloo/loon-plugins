@@ -1,4 +1,4 @@
-// 爱奇艺净化·七七自写 v20261216 iqclean-v20261216-bottomany
+// 爱奇艺净化·七七自写 v20261216 iqclean-v20261216-bottomdeep
 // 目标：去开屏/大屏推荐/信息流广告，底栏只留首页/会员/我的。保播放/登录/搜索。
 const url = $request.url;
 let body = $response.body;
@@ -7,7 +7,34 @@ try {
   let obj = JSON.parse(body);
   const adAlias = (a) => !!a && /(^|_)(ad|ads)(_|$)|ad_mobile|ad_trueview|focus|vip_opr|banner_ad|promotion/.test(a);
 
-  if (url.includes("/bottom_theme")) {
+
+  const cleanBottom = (root) => {
+    const keepIds=["29","31","34"], dropIds=["35","184"];
+    const keepT=["首页","会员","我的"], dropT=["随刻","发现","免费"];
+    const str=i=>{try{return JSON.stringify(i)}catch(e){return ""}};
+    const isTab=i=>i&&typeof i==="object"&&(keepIds.includes(String(i._id))||dropIds.includes(String(i._id))||[...keepT,...dropT].some(t=>str(i).includes(t)));
+    const keep=i=>{const id=String(i?._id??""); if(dropIds.includes(id))return false; if(keepIds.includes(id))return true; const x=str(i); if(dropT.some(t=>x.includes(t)))return false; return keepT.some(t=>x.includes(t));};
+    const walk=o=>{
+      if(Array.isArray(o)){o.forEach(walk);return;}
+      if(o&&typeof o==="object"){
+        for(const k of Object.keys(o)){
+          let v=o[k];
+          if(typeof v==="string"&&(v.includes("随刻")||v.includes("bottom"))&&v.trim().startsWith("{")||typeof v==="string"&&v.includes("随刻")&&v.trim().startsWith("[")){
+            try{const j=JSON.parse(v); walk(j); o[k]=JSON.stringify(j); continue;}catch(e){}
+          }
+          if(Array.isArray(v)&&v.length>=3&&v.length<=8&&v.filter(isTab).length>=3){
+            const f=v.filter(keep);
+            if(f.length>=2&&f.length<v.length){o[k]=f; f.forEach((it,idx)=>{if(it&&typeof it==="object"&&"show_order"in it)it.show_order=idx+1;}); continue;}
+          }
+          walk(v);
+        }
+      }
+    };
+    walk(root);
+  };
+  if (url.includes("/bottom_theme") || url.includes("/common_switch") || url.includes("/init_proxy") || url.includes("/bundle/")) {
+    cleanBottom(obj);
+    if (url.includes("/common_switch") && obj?.content?.resource) ["activities","ai_guide","cast_device_ad","flow_promotion","growth_award","ip_restriction_ad","ppc_feed_insert","second_floor_guide","speed_ad","vip_tips","vipgrowth_value","vr"].forEach(k=>delete obj.content.resource[k]);
     // 底栏只留首页/会员/我的。条目靠 _id 区分：29首页 31会员中心 34我的 35发现 184随刻视频（旧版按标题过滤会漏）
     const keepIds = ["29", "31", "34"];
     const dropIds = ["35", "184"];
