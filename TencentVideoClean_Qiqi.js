@@ -1,4 +1,4 @@
-// txclean-v20261216-adall9 龍爺要求所有广告入口全屏蔽且不影响使用:广告域名全拦(gdt/dp3/mdt/mazu/pgdt/gdtimg/sdk.e等,见插件[Rule])+请求侧广告函数全拦(splash/popup/dialog/pendant/touchpoint/promotion/reward_ad/vip_ad/banner/carousel/slot/feed/search/download/personal广告/ad_ssp/advert等)+响应侧强信号扩(广告+行动词/is_ad/ad_type/sponsored/promotional/creative+landing)+JSON广告对象扩判;核心护栏:login/pay/order/playinfo/videoinfo/getNaviPage/GetTabList不拦,播放/登录/搜索/下滑/历史/下载保留
+// txclean-v20261216-carousel10 龍爺要求所有广告入口全屏蔽且不影响使用:广告域名全拦(gdt/dp3/mdt/mazu/pgdt/gdtimg/sdk.e等,见插件[Rule])+请求侧广告函数全拦(splash/popup/dialog/pendant/touchpoint/promotion/reward_ad/vip_ad/banner/carousel/slot/feed/search/download/personal广告/ad_ssp/advert等)+响应侧强信号扩(广告+行动词/is_ad/ad_type/sponsored/promotional/creative+landing)+JSON广告对象扩判;核心护栏:login/pay/order/playinfo/videoinfo/getNaviPage/GetTabList不拦,播放/登录/搜索/下滑/历史/下载保留
 // Loon 兼容层 + 原样拼接 ZenmoFeiShi/Qx Txvideoad.js(QX 专用)
 // 映射:bodyBytes ↔ binary_body_mode 下的 Uint8Array body
 (function ($loonRequest, $loonResponse, $loonDone) {
@@ -19,7 +19,7 @@ var $done = function (r) {
   let IN_PC = false;
   const AD_MODULE_IDS = ["outerPaster"];
   const POPUP_RE = /(popup|dialog|pendant|float_window|floatwindow|splash|highlight_popup|kandian)/i;
-  const MARKERS = ["AdFeedInfo", "AdResponseInfo", "InnerAd", "LoadingConfig", "PreloadResourceInfo", "GetTabListRsp", "_ad", "teenager_popup_ctrl", "pb.AdFeed", "popup", "Popup", "dialog", "Dialog", "pendant", "float_window", "splash", "Splash", "看点", "点击查看更多", "了解详情", "广告创意", "广告", "ad_info", "is_ad", "ad_type", "advertiser", "feed_ad", "banner_ad", "AdFeed", "advert", "ad_label", "ad_mark", "adMark", "sponsored", "creative_id", "creative_info", "advertiser_id", "landing_url", "landing_page", "promotion_info", "ad_click", "is_advertisement", "slot_id", "ad_slot", "carousel_ad", "bannerAd", "feedAd", "ad_ssp", "reward_ad", "vip_ad", "promotional", "promotion", "sponsored_content", "carousel", "banner", "pre_roll", "mid_roll", "pause_ad", "roll_ad", "ad_service", "adservice", "gdt.qq.com", "pgdt", "立即下载", "立即查看", "马上下载", "查看详情", "touchpoint", "highlight"].concat(DROP_MODULES).concat(OP_TITLES);
+  const MARKERS = ["AdFeedInfo", "AdResponseInfo", "InnerAd", "LoadingConfig", "PreloadResourceInfo", "GetTabListRsp", "_ad", "teenager_popup_ctrl", "pb.AdFeed", "popup", "Popup", "dialog", "Dialog", "pendant", "float_window", "splash", "Splash", "看点", "点击查看更多", "了解详情", "广告创意", "广告", "ad_info", "is_ad", "ad_type", "advertiser", "feed_ad", "banner_ad", "AdFeed", "advert", "ad_label", "ad_mark", "adMark", "sponsored", "creative_id", "creative_info", "advertiser_id", "landing_url", "landing_page", "promotion_info", "ad_click", "is_advertisement", "slot_id", "ad_slot", "carousel_ad", "bannerAd", "feedAd", "ad_ssp", "reward_ad", "vip_ad", "promotional", "promotion", "sponsored_content", "carousel", "banner", "pre_roll", "mid_roll", "pause_ad", "roll_ad", "ad_service", "adservice", "gdt.qq.com", "pgdt", "立即下载", "立即查看", "马上下载", "查看详情", "touchpoint", "highlight", "adInfo", "adType", "isAd", "advertiserId", "creativeId", "landingUrl", "landingPage", "slotId", "adSlot", "adClick", "sponsoredContent", "isAdvertisement", "adLabel", "carouselAd", "adData", "adList", "ad_id", "adId", "click_url", "clickUrl", "jump_url", "jumpUrl"].concat(DROP_MODULES).concat(OP_TITLES);
   const BLOCK_FUNCS = [
     "/trpc.business_splash.ad_ssp_splash.splashService/GetSplashPreload",
     "/trpc.business_splash.ad_ssp_splash.splashService/GetSplashRealtimePoll",
@@ -422,8 +422,10 @@ var $done = function (r) {
     // feed8:含JSON子字段的广告卡此前被排除整卡漏清;强信号卡级判定不再排除JSON子字段,
     // 父模块靠大小上限+保留标题护住,递归清子卡。顶部轮播广告无点击查看更多组合,
     // 靠ad_info/advertiser/sponsored/ad_label等强信号单独判定。
+    const freq = {}; let maxRep = 0;
+    for (const k of kids) if (k.w === 2) { freq[k.f] = (freq[k.f] || 0) + 1; if (freq[k.f] > maxRep) maxRep = freq[k.f]; }
     const cardKids = kids.filter(k => k.f === 1 && k.w === 2 && (() => { const kk = parse(b, k.vs, k.e); return kk && kk.some(z => z.f === 2 && z.w === 2 && ascii(b, z.vs, z.e)); })());
-    if (x.e - x.vs < 120000 && cardKids.length < 2) {
+    if (x.e - x.vs < 300000 && maxRep < 3) {
       const keepF = anyKeep(b, x.vs, x.e);
       if (!keepF && has("点击查看更多", x.vs, x.e) && has("了解详情", x.vs, x.e)) return true;
       if (!keepF && has("广告创意", x.vs, x.e)) return true;
@@ -434,6 +436,11 @@ var $done = function (r) {
       if (!keepF && has("广告", x.vs, x.e) && (has("了解详情", x.vs, x.e) || has("点击查看更多", x.vs, x.e) || has("立即下载", x.vs, x.e) || has("立即查看", x.vs, x.e) || has("马上下载", x.vs, x.e))) return true;
       if (!keepF && x.e - x.vs < 60000 && (has("is_ad", x.vs, x.e) || has("sponsored_content", x.vs, x.e) || has("promotional", x.vs, x.e) || has("ad_ssp", x.vs, x.e) || has("gdt.qq.com", x.vs, x.e) || has("pgdt", x.vs, x.e))) return true;
       if (!keepF && has("ad_type", x.vs, x.e) && (has("slot_id", x.vs, x.e) || has("ad_slot", x.vs, x.e) || has("creative_id", x.vs, x.e) || has("advertiser", x.vs, x.e))) return true;
+      // carousel10:顶部轮播广告slide常只有广告标记+驼峰字段(adInfo/isAd/creativeId等),
+      // 且slide内嵌多卡/体积大,旧cardKids<2与蛇形信号双漏。驼峰强信号+广告标记判定slide级删除。
+      if (!keepF && cardKids.length < 4 && has("广告", x.vs, x.e) && (has("adInfo", x.vs, x.e) || has("isAd", x.vs, x.e) || has("adType", x.vs, x.e) || has("creativeId", x.vs, x.e) || has("advertiserId", x.vs, x.e) || has("slotId", x.vs, x.e) || has("adLabel", x.vs, x.e) || has("carouselAd", x.vs, x.e) || has("landingUrl", x.vs, x.e) || has("ad_id", x.vs, x.e) || has("adId", x.vs, x.e))) return true;
+      if (!keepF && cardKids.length < 4 && x.e - x.vs < 120000 && (has("adInfo", x.vs, x.e) || has("isAdvertisement", x.vs, x.e) || has("sponsoredContent", x.vs, x.e) || has("carouselAd", x.vs, x.e))) return true;
+      if (!keepF && cardKids.length < 4 && has("creativeId", x.vs, x.e) && (has("landingUrl", x.vs, x.e) || has("landingPage", x.vs, x.e) || has("adClick", x.vs, x.e) || has("clickUrl", x.vs, x.e))) return true;
       if (!keepF && x.e - x.vs < 60000 && (has("popup", x.vs, x.e) || has("Popup", x.vs, x.e) || has("pendant", x.vs, x.e) || has("float_window", x.vs, x.e)) && (has("看点", x.vs, x.e) || has("dialog", x.vs, x.e) || has("广告", x.vs, x.e))) return true;
     }
     if (IN_PC) {
@@ -487,7 +494,7 @@ var $done = function (r) {
       for (const it of v) {
         let str = JSON.stringify(it) || "";
         try { str += decodeURIComponent(str); } catch (e) {}
-        const hasAd = (str.indexOf("点击查看更多") >= 0 && str.indexOf("了解详情") >= 0) || str.indexOf("广告创意") >= 0 || (str.indexOf("广告") >= 0 && (str.indexOf("了解详情") >= 0 || str.indexOf("立即下载") >= 0 || str.indexOf("立即查看") >= 0)) || /"is_ad"\s*:\s*(1|true)/.test(str) || str.indexOf("\"ad_info\"") >= 0 || str.indexOf("pb.AdFeed") >= 0 || str.indexOf("\"advertiser\"") >= 0 || str.indexOf("\"sponsored\"") >= 0 || str.indexOf("\"ad_label\"") >= 0 || /"is_advertisement"\s*:\s*(1|true)/.test(str) || str.indexOf("\"sponsored_content\"") >= 0 || str.indexOf("\"promotional\"") >= 0 || str.indexOf("ad_ssp") >= 0 || str.indexOf("gdt.qq.com") >= 0 || (str.indexOf("\"creative_id\"") >= 0 && (str.indexOf("landing") >= 0 || str.indexOf("ad_click") >= 0));
+        const hasAd = (str.indexOf("点击查看更多") >= 0 && str.indexOf("了解详情") >= 0) || str.indexOf("广告创意") >= 0 || (str.indexOf("广告") >= 0 && (str.indexOf("了解详情") >= 0 || str.indexOf("立即下载") >= 0 || str.indexOf("立即查看") >= 0)) || /"is_ad"\s*:\s*(1|true)/.test(str) || str.indexOf("\"ad_info\"") >= 0 || str.indexOf("pb.AdFeed") >= 0 || str.indexOf("\"advertiser\"") >= 0 || str.indexOf("\"sponsored\"") >= 0 || str.indexOf("\"ad_label\"") >= 0 || /"is_advertisement"\s*:\s*(1|true)/.test(str) || str.indexOf("\"sponsored_content\"") >= 0 || str.indexOf("\"promotional\"") >= 0 || str.indexOf("ad_ssp") >= 0 || str.indexOf("gdt.qq.com") >= 0 || str.indexOf("\"adInfo\"") >= 0 || /"isAd"\s*:\s*(1|true)/.test(str) || str.indexOf("\"carouselAd\"") >= 0 || str.indexOf("\"adLabel\"") >= 0 || (str.indexOf("广告") >= 0 && (str.indexOf("creativeId") >= 0 || str.indexOf("advertiserId") >= 0 || str.indexOf("adType") >= 0)) || (str.indexOf("\"creative_id\"") >= 0 && (str.indexOf("landing") >= 0 || str.indexOf("ad_click") >= 0));
         const hasOp = hasAd || OP_TITLES.some(t => str.indexOf(t) >= 0) || str.indexOf("user_center_more_function") >= 0 || str.indexOf("pb.AdFeed") >= 0 || /"[^"]*(popup|dialog|pendant|float_window|splash|kandian)[^"]*"\s*:/i.test(str) || (str.indexOf("看点") >= 0 && /popup|dialog|float/i.test(str));
         const hasKeep = KEEP_TITLES.some(t => str.indexOf(t) >= 0);
         if (hasOp && !hasKeep && str.length < 20000) { changed = true; continue; }
@@ -500,7 +507,7 @@ var $done = function (r) {
     if (v && typeof v === "object") {
       // JSON单对象本身是广告(轮播/卡片以对象下发)时自删为空对象,此前只删数组元素
       const self = JSON.stringify(v) || "";
-      const directAd = v.is_ad === 1 || v.is_ad === true || v.is_advertisement === 1 || v.is_advertisement === true || "ad_info" in v || "advertiser" in v || "ad_label" in v || "sponsored_content" in v || v.sponsored === 1 || v.sponsored === true || v.promotional === 1 || v.promotional === true || ("creative_id" in v && ("landing_url" in v || "landing_page" in v || "ad_click" in v)) || ("ad_type" in v && ("slot_id" in v || "ad_slot" in v || "creative_id" in v));
+      const directAd = v.isAd === 1 || v.isAd === true || v.isAdvertisement === 1 || v.isAdvertisement === true || "adInfo" in v || "adLabel" in v || "carouselAd" in v || "sponsoredContent" in v || ("creativeId" in v && ("landingUrl" in v || "landingPage" in v || "adClick" in v)) || ("adType" in v && ("slotId" in v || "adSlot" in v || "creativeId" in v)) || v.is_ad === 1 || v.is_ad === true || v.is_advertisement === 1 || v.is_advertisement === true || "ad_info" in v || "advertiser" in v || "ad_label" in v || "sponsored_content" in v || v.sponsored === 1 || v.sponsored === true || v.promotional === 1 || v.promotional === true || ("creative_id" in v && ("landing_url" in v || "landing_page" in v || "ad_click" in v)) || ("ad_type" in v && ("slot_id" in v || "ad_slot" in v || "creative_id" in v));
       if (directAd && self.length < 60000 && !KEEP_TITLES.some(t => self.indexOf(t) >= 0)) return { v: {}, changed: true };
       let changed = false;
       const out = {};
