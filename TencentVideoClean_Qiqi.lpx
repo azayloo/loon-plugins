@@ -1,30 +1,22 @@
-#!name = 腾讯视频净化·七七版
-#!desc = 按 MaYIHEI txvideo.lpx 自建最新版（转自 ZenmoFeiShi/Qx TxvideoAD.snippet 2026-10-27）：去除开屏广告、视频播放前广告、底部多余 Tab 栏、我的页面美化、我的界面顶部广告。脚本与图标改 jsDelivr 镜像（raw 手机拉不到），补 HTTPDNS 与 QUIC 拦截。生效前提：MITM 证书已安装并信任且与当前配置 ca-p12 是同一张（证书名/日期须一致，导入旧配置后须在 Loon 里重新安装证书并开完全信任，否则脚本不跑、只有 REJECT 生效）、屏蔽 QUIC 开；本地规则不得 REJECT iacc.qq.com、不得把腾讯 HTTPDNS(119.29.29.0/24)设 DIRECT（本地规则优先于插件）；同类净化插件只开这一个。腾讯视频 9.04.66 底栏可变三格（首页/会员专区/个人中心），需冷启动两次。
-#!author = Qiqi (based on MaYIHEI/ZenmoFeiShi)
-#!homepage = https://github.com/ZenmoFeiShi/Qx
-#!icon = https://cdn.jsdelivr.net/gh/MaYIHEI/pin@main/app/tenvideo.png
+#!name=腾讯视频净化·七七版
+#!desc=去除开屏广告、视频播放前广告、底部多余 Tab 栏、我的页面美化、我的界面顶部广告（转自 ZenmoFeiShi/Qx TxvideoAD.snippet 2026-10-27；脚本与图标走 jsDelivr 镜像，rdelivery 补 v3/config/pull 匹配。腾讯视频 9.04.66 需冷启动两次）
+#!author=Qiqi (based on MaYIHEI/ZenmoFeiShi)
+#!homepage=https://github.com/ZenmoFeiShi/Qx
+#!icon=https://cdn.jsdelivr.net/gh/MaYIHEI/pin@main/app/tenvideo.png
 #!loon_version = 3.5.1(983)
 #!system = iOS
-#!tag = 去广告
+#!tag=去广告
 
 [Rule]
-# 腾讯 HTTPDNS：拒绝后 App 改用系统 DNS，域名才进得了 MitM/脚本
-IP-CIDR,119.29.29.98/32,REJECT,no-resolve
-# 阻断需解密接口的 QUIC，防止 HTTP/3 绕过 MitM
-AND,((DOMAIN,i.video.qq.com),(PROTOCOL,QUIC)),REJECT
-AND,((DOMAIN,iacc.qq.com),(PROTOCOL,QUIC)),REJECT
-AND,((DOMAIN,config.ab.qq.com),(PROTOCOL,QUIC)),REJECT
-AND,((DOMAIN,rdelivery.qq.com),(PROTOCOL,QUIC)),REJECT
-# MaYIHEI 原版私有旁路调度域名
 DOMAIN,iacc.stgw.qq.com,REJECT
 DOMAIN,tacc.video.qq.com,REJECT
 
 [Script]
-request if ${url} ~= /^https?:\/\/i\.video\.qq\.com\/.*$/ then script("https://cdn.jsdelivr.net/gh/MaYIHEI/paperclip@testing/loon/txvideo/txvideo-ad.js") with requires_body=true, binary_body_mode=true, tag="腾讯视频净化·请求"
-response if ${url} ~= /^https?:\/\/i\.video\.qq\.com\/.*$/ then script("https://cdn.jsdelivr.net/gh/MaYIHEI/paperclip@testing/loon/txvideo/txvideo-ad.js") with requires_body=true, binary_body_mode=true, tag="腾讯视频净化·播放"
-response if ${url} ~= /^https?:\/\/iacc\.qq\.com\/.*$/ then script("https://cdn.jsdelivr.net/gh/MaYIHEI/paperclip@testing/loon/txvideo/txvideo-ad.js") with requires_body=true, binary_body_mode=true, tag="腾讯视频净化·开屏"
-response if ${url} ~= /^https?:\/\/config\.ab\.qq\.com\/.*$/ then script("https://cdn.jsdelivr.net/gh/MaYIHEI/paperclip@testing/loon/txvideo/txvideo-ad.js") with requires_body=true, binary_body_mode=true, tag="腾讯视频净化·Tab"
-response if ${url} ~= /^https:\/\/rdelivery\.qq\.com\/.*$/ then script("https://cdn.jsdelivr.net/gh/MaYIHEI/paperclip@testing/loon/txvideo/txvideo-ad.js") with requires_body=true, tag="腾讯视频净化·配置"
+request if ${url} ~= /^https?:\/\/i\.video\.qq\.com\/(?:\?.*)?$/ then script("https://cdn.jsdelivr.net/gh/MaYIHEI/paperclip@testing/loon/txvideo/txvideo-ad.js") with requires_body=true, binary_body_mode=true, tag="腾讯视频净化·请求"
+response if ${url} ~= /^https?:\/\/i\.video\.qq\.com\/(?:\?.*)?$/ then script("https://cdn.jsdelivr.net/gh/MaYIHEI/paperclip@testing/loon/txvideo/txvideo-ad.js") with requires_body=true, binary_body_mode=true, tag="腾讯视频净化·播放"
+response if ${url} ~= /^https?:\/\/iacc\.qq\.com\/(?:\?.*)?$/ then script("https://cdn.jsdelivr.net/gh/MaYIHEI/paperclip@testing/loon/txvideo/txvideo-ad.js") with requires_body=true, binary_body_mode=true, tag="腾讯视频净化·开屏"
+response if ${url} ~= /^https?:\/\/config\.ab\.qq\.com\/tab\/GetTabRemoteConfig(?:\?.*)?$/ then script("https://cdn.jsdelivr.net/gh/MaYIHEI/paperclip@testing/loon/txvideo/txvideo-ad.js") with requires_body=true, binary_body_mode=true, tag="腾讯视频净化·Tab"
+response if ${url} ~= /^https:\/\/rdelivery\.qq\.com\/(?:v1\/sdkconfig\/get|v3\/config\/pull)(?:\?.*)?$/ then script("https://cdn.jsdelivr.net/gh/MaYIHEI/paperclip@testing/loon/txvideo/txvideo-ad.js") with requires_body=true, tag="腾讯视频净化·配置"
 
-[Mitm]
+[MITM]
 hostname = i.video.qq.com, iacc.qq.com, config.ab.qq.com, rdelivery.qq.com
