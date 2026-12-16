@@ -1,4 +1,4 @@
-#!name=腾讯视频净化（七七复刻）
+#!name=腾讯视频净化
 #!desc=去除开屏广告、视频播放前广告、底部多余 Tab 栏、我的页面美化、我的界面顶部广告（转自 ZenmoFeiShi/Qx TxvideoAD.snippet 2026-10-27；七七按 MaYIHEI 版一比一自托管复刻，防原链接过期，规则/脚本/MITM 与原版一致；bust12 修二次冷启动缓存回填：请求侧翻转缓存标识逼全量下发+轮询通道）
 #!author=ZenmoFeiShi
 #!homepage=https://github.com/ZenmoFeiShi/Qx
