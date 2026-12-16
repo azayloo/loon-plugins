@@ -1,6 +1,4 @@
-// txclean-v20261216-cachebust2 optitles3实机整列仍在(未登录态):标题名单已全,漏在缓存击穿触发面——
-// 击穿扩到任意含identifier/etag的标识(JSON转义形/protobuf map字符串与varint值都认)、任意i.video/poll请求;
-// 响应解析失败兜底删运营元素;poll非trpc帧判定放宽。我的金币到更多整列清,帮助反馈保留+此前全部功能
+// txclean-v20261216-opblock3 回退到13:18实机干净的opblock清理核心(首处data_identifier改时间戳击穿;撤全部identifier/etag置零与poll请求钩子——置零疑让服务端回默认/缓存页致整列不消失)+popup弹窗/开屏拦截+新标题我的金币到更多全清帮助反馈保留
 // Loon 兼容层 + 原样拼接 ZenmoFeiShi/Qx Txvideoad.js(QX 专用)
 // 映射:bodyBytes ↔ binary_body_mode 下的 Uint8Array body
 (function ($loonRequest, $loonResponse, $loonDone) {
@@ -21,19 +19,8 @@ var $done = function (r) {
   const AD_ANY = ["AdResponseInfo", "InnerAdPromotionEventList", "InnerAdCommonPromotionEventActivityList", "LoadingConfig", "PreloadResourceInfo", "AdFeedInfo"];
   const DROP_MODULES = ["user_center_more_function"];
   const FEED_MODULE_TAGS = ["waterfall_feeds_module_mergeid"];
-  // 运营标题:含 2026-12-16 14:42 实机换名的一批(我的金币/我的游戏/草场地订单/我的资产/
-  // 免流量领会员/领权益送会员/更多整列全清)及同类变体;帮助反馈/帮助与反馈保留不清。
-  // 只写完整短语,不写资产/订单/积分/钻石/会员等裸词——保留四格(下载/预约收藏/资产/设备)
-  // 的标题与副标题含这些字,裸词会误伤四格。
-  const OP_TITLES = ["金币中心", "游戏福利", "GOODS商城", "免费领绿钻", "免费领会员", "摸鱼免费玩", "个性装扮", "体育VIP", "JUMP卡上新", "优惠宽带送VIP", "更多",
-    "我的金币", "我的游戏", "草场地订单", "草场地", "我的资产", "免流量领会员", "领权益送会员",
-    "我的钱包", "福利中心", "任务中心", "活动中心", "游戏中心", "积分商城", "金币商城", "我的权益", "权益中心",
-    "领金币", "赚金币", "领绿钻", "我的装扮", "装扮商城", "会员购", "领权益"];
-  // 保留标记:观看历史卡+四格的精确标题/副标题。四格副标题(查看全部/查看收藏更新/
-  // 订单/积分/钻石/查看登录设备)只出现在四格,运营行不含,用来精确护住四格不被运营判定误伤;
-  // 不写裸的资产/下载/设备,免得护住含这些字的运营行(如我的资产)。
-  const KEEP_TITLES = ["观看历史", "预约/加追", "预约/收藏", "订单资产", "专属客服", "视频VIP", "帮助反馈", "帮助与反馈",
-    "查看全部", "查看收藏更新", "订单/积分/钻石", "查看登录设备", "查看收藏内容", "查看积分/钻石"];
+  const OP_TITLES = ["金币中心", "游戏福利", "GOODS商城", "免费领绿钻", "免费领会员", "摸鱼免费玩", "个性装扮", "体育VIP", "JUMP卡上新", "优惠宽带送VIP", "更多", "我的金币", "我的游戏", "草场地订单", "草场地", "我的资产", "免流量领会员", "领权益送会员", "我的钱包", "福利中心", "任务中心", "活动中心", "游戏中心", "积分商城", "金币商城", "我的权益", "权益中心", "领金币", "赚金币", "领绿钻", "我的装扮", "装扮商城", "会员购", "领权益"];
+  const KEEP_TITLES = ["观看历史", "预约/加追", "预约/收藏", "订单资产", "专属客服", "视频VIP", "帮助反馈", "帮助与反馈", "查看全部", "查看收藏更新", "订单/积分/钻石", "查看登录设备", "查看收藏内容", "查看积分/钻石"];
   let IN_PC = false;
   const AD_MODULE_IDS = ["outerPaster"];
   const POPUP_RE = /(popup|dialog|pendant|float_window|floatwindow|splash|highlight_popup|kandian)/i;
@@ -388,7 +375,6 @@ var $done = function (r) {
     if (f1 && f2) {
       const t2 = ascii(b, f2.vs, f2.e), id2 = ascii(b, f1.vs, f1.e);
       if ((t2 && DROP_MODULES.some(m => t2.indexOf(m) >= 0)) || (id2 && DROP_MODULES.some(m => id2.indexOf(m) >= 0))) return true;
-      // 首页弹窗/看点弹窗:模块类型或 id 含 popup/dialog/pendant/float/splash 即删(保留标题不删)
       const hasKeep2 = KEEP_TITLES.some(t => find(b, utf8(t), x.vs, x.e) >= 0);
       if (!hasKeep2 && ((t2 && POPUP_RE.test(t2)) || (id2 && POPUP_RE.test(id2)))) return true;
       if (id2 && /^(?:ad_block_\d+|mod_adfeed)$/.test(id2) && has("AdFeedInfo", x.vs, x.e)) return true;
@@ -445,7 +431,7 @@ var $done = function (r) {
       const out = [];
       for (const it of v) {
         const str = JSON.stringify(it) || "";
-        const hasOp = OP_TITLES.some(t => str.indexOf(t) >= 0) || str.indexOf("user_center_more_function") >= 0 || str.indexOf("pb.AdFeed") >= 0 || /"[^"]*(popup|dialog|pendant|float_window|splash|kandian)[^"]*"\s*:/i.test(str) || str.indexOf("看点") >= 0 && /popup|dialog|float/i.test(str);
+        const hasOp = OP_TITLES.some(t => str.indexOf(t) >= 0) || str.indexOf("user_center_more_function") >= 0 || str.indexOf("pb.AdFeed") >= 0 || /"[^"]*(popup|dialog|pendant|float_window|splash|kandian)[^"]*"\s*:/i.test(str) || (str.indexOf("看点") >= 0 && /popup|dialog|float/i.test(str));
         const hasKeep = KEEP_TITLES.some(t => str.indexOf(t) >= 0);
         if (hasOp && !hasKeep && str.length < 20000) { changed = true; continue; }
         const r = jsonCleanVal(it);
@@ -493,8 +479,6 @@ var $done = function (r) {
       if (jf) { edits.set(x, jf); continue; }
       const kids = parse(b, x.vs, x.e);
       if (!kids || !kids.length) {
-        // 解析不通的元素此前整棵跳过:未登录态运营行若含group等非常规wire type就漏删。
-        // 个人中心内含运营标题且不含保留标题的元素直接删(整列打包成一个元素也命中)。
         if (IN_PC && x.e - x.vs < 200000 && OP_TITLES.some(t => has(t, x.vs, x.e)) && !KEEP_TITLES.some(t => find(b, utf8(t), x.vs, x.e) >= 0)) edits.set(x, DROP);
         continue;
       }
@@ -550,12 +534,9 @@ var $done = function (r) {
     if (u8[0] === 0x1f && u8[1] === 0x8b) { u8 = gunzip(u8); gz = true; }
     const fr = trpcFrame(u8);
     if (!fr) {
-      // 轮询等旁路通道可能下发非 trpc 帧的个人中心页并被 App 缓存,二次冷启动直接渲染;
-      // 含个人中心标记+多运营标题时按裸 protobuf 兜底清理,解析不通原样放行。
       indexMarkers(u8, 0, u8.length);
       const pcMark = find(u8, utf8("personal_center"), 0, u8.length) >= 0 || find(u8, utf8("user_center_more_function"), 0, u8.length) >= 0 || (find(u8, utf8("观看历史"), 0, u8.length) >= 0 && find(u8, utf8("帮助反馈"), 0, u8.length) >= 0);
-      if (!pcMark) return null;
-      if (OP_TITLES.filter(t => has(t, 0, u8.length)).length < 3) return null;
+      if (!pcMark || OP_TITLES.filter(t => has(t, 0, u8.length)).length < 3) return null;
       const body = transform(u8, 0, u8.length);
       if (!body) return null;
       return gz ? gzip(body) : body;
@@ -574,48 +555,27 @@ var $done = function (r) {
     if (!fr) return null;
     const hd = parse(u8, fr.hs, fr.he), fn = hd && hd.find(x => x.f === 7 && x.w === 2);
     const func = fn ? ascii(u8, fn.vs, fn.e) : null;
-    // 缓存击穿:旧版只改第一处 data_identifier 且改成当前时间戳——请求里每页一条标识,
-    // 第一处多半是底栏页,个人中心那条原样上送,服务端判"无变化"回小包,App 渲染本地缓存页
-    // (首次登录无缓存故干净,杀后台二次冷启动运营列回来)。现全部标识同长度置零:
-    // 版本号归零服务端必须回全量页,响应再经脚本清理;时间戳可能>=服务端版本同样判无变化,不用。
-    // optitles3实机整列仍在:标题名单已全,若请求发了且击穿触发,全量页必被清。
-    // 故漏点在击穿触发面:函数名可能不是getNaviPage、标识键名/值形可能不止此前四种。
-    // 现任意i.video/poll trpc请求里含identifier/etag的标识全部同长度置零,不再限函数名;
-    // 只置零标识值,不动page_id/函数名/其他字段,最坏服务端回全量,无功能风险。
-    {
-      const out = u8.slice();
+    if (func && /\/getNaviPage$/.test(func) && find(u8, utf8("page_id"), fr.he, u8.length) >= 0 && (find(u8, utf8("bottom"), fr.he, u8.length) >= 0 || find(u8, utf8("personal_center"), fr.he, u8.length) >= 0 || find(u8, utf8("user_center"), fr.he, u8.length) >= 0)) {
+      // opblock原法(首处改时间戳)扩到全部data_identifier:每页一条标识,只改首处时个人中心
+      // 那条原样上送,二次冷启动服务端判无变化回小包,App渲染本地默认运营列(首次登录无缓存故干净)。
+      // 只认精确键名data_identifier(前界为引号或map长度字节),不碰device_identifier/etag,不置零。
+      const key = utf8("data_identifier"), out = u8.slice();
       let changed = 0;
       const isAlnum = c => (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c === 95 || c === 45;
-      for (const kname of ["identifier", "Identifier", "etag", "ETag", "cache_id", "cacheId"]) {
-        const key = utf8(kname);
-        for (let kp = fr.he; (kp = find(out, key, kp, out.length)) >= 0; kp += key.length) {
-          let p = kp + key.length;
-          // 键名后缀只许字母数字下划线/引号/冒号/反斜杠,防误伤含identifier的普通文本后跟长串
-          if (p < out.length && !isAlnum(out[p]) && out[p] !== 0x22 && out[p] !== 0x3a && out[p] !== 0x5c && out[p] !== 0x12 && out[p] !== 0x10) continue;
-          while (p < out.length && isAlnum(out[p])) p++; // 吃掉键名剩余部分(如data_identifier的尾巴已含在内,Identifier后缀)
-          if (p > kp && out[p - 1] === 0x22) p--;
-          if (p < out.length && (out[p] === 0x22 || out[p] === 0x3a || out[p] === 0x5c || out[p] === 0x20)) {
-            // JSON形(含转义):"data_identifier":"123" / \"data_identifier\":\"123\" / :123
-            const limit = Math.min(out.length, p + 10);
-            while (p < limit && (out[p] === 0x22 || out[p] === 0x3a || out[p] === 0x20 || out[p] === 0x5c)) p++;
-            if (p >= limit || !isAlnum(out[p])) continue;
-            let n = 0;
-            while (p < out.length && isAlnum(out[p]) && n < 128) { if (out[p] !== 48) { out[p] = 48; changed++; } p++; n++; }
-          } else if (p + 1 < out.length && out[p] === 0x12) {
-            // protobuf map形:field1=key,field2=字符串value(tag 0x12+varint长度+值)
-            const l = rv(out, p + 1, out.length);
-            if (l <= 0 || l > 128 || VP + l > out.length) continue;
-            for (let i = VP; i < VP + l; i++) if (isAlnum(out[i]) && out[i] !== 48) { out[i] = 48; changed++; }
-          } else if (p + 1 < out.length && out[p] === 0x10) {
-            // protobuf map形:field2=varint value(tag 0x10+varint),同长度改写为0(非规范编码,解析器接受)
-            let q = p + 1, cnt = 0;
-            while (q < out.length && cnt < 10) { const c = out[q]; if (c !== 0x80 && c !== 0x00) changed++; out[q] = (c & 0x80) ? 0x80 : 0x00; q++; cnt++; if (!(c & 0x80)) break; }
-          }
+      for (let kp = fr.he; (kp = find(out, key, kp, out.length)) >= 0; kp += key.length) {
+        if (kp > 0 && out[kp - 1] !== 0x22 && out[kp - 1] !== key.length) continue;
+        let p = kp + key.length;
+        const limit = Math.min(out.length, p + 8);
+        while (p < limit && !isAlnum(out[p])) p++;
+        const st = p;
+        while (p < out.length && isAlnum(out[p]) && p - st < 128) p++;
+        if (p > st) {
+          const id = utf8(("0000000000000000000" + Date.now()).slice(-(p - st)));
+          if (id.length === p - st) { out.set(id, st); changed++; }
         }
       }
       if (changed) return gz ? gzip(out) : out;
     }
-    // 首页弹窗/看点/回前台开屏:弹窗类 trpc 函数整类拦截(改名使服务端报错,App 无弹窗兜底)
     const BLOCK_RE = /(splash|popup|dialog|pendant|touchpoint|float_window|kandian|highlight.*(?:popup|point)|getHomeGrowPopup|PromotionHub)/i;
     if (!func || (BLOCK_FUNCS.indexOf(func) < 0 && !BLOCK_RE.test(func))) return null;
     if (/(?:getNaviPage|GetTabList|login|pay|order|play.*(?:info|url)|video.*info)/i.test(func) && BLOCK_FUNCS.indexOf(func) < 0) return null;
@@ -784,7 +744,6 @@ var $done = function (r) {
     return jRebuild(b, s, e, fs, edits);
   }
   function fixSplash(b, s, e) {
-    // cmd 129279 本身就是开屏下发,不再靠 ad_splash 标记(回前台开屏标记可能不同),列表直接清空
     const fs = jFields(b, s, e), edits = new Map();
     for (const x of fs) {
       if ((x.tag === 2 || x.tag === 3 || x.tag === 4) && x.t === 9 && jInt(b, x.vs) > 0) edits.set(x, concat([new Uint8Array(jHeadEnc(x.tag, 9)), jIntEnc(0, 0)]));
@@ -897,7 +856,7 @@ var $done = function (r) {
     const isResp = typeof $response !== "undefined" && $response !== null;
     try {
       if (!isResp) {
-        const b = (host === "i.video.qq.com" || host === "api6.poll.video.qq.com") ? toU8($request.bodyBytes) : null;
+        const b = host === "i.video.qq.com" ? toU8($request.bodyBytes) : null;
         const r = b && b.length ? onTrpcRequest(b) : null;
         $done(r ? { bodyBytes: toBuf(r) } : {});
         return;
