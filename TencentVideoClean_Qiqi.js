@@ -1,15 +1,10 @@
-// txclean-v20261216-splash4 opblock3我的页清理不变+开屏防回填:api6.poll请求钩子只拦splash/popup类函数(不碰navi/标识)+JCE开屏cmd解析不通时清空body不放行(合并版开屏/JCE代码本身与本版相同,已预加载缓存须清缓存/重装一次)
+// txclean-v20261216-bust5 小包证据(15:29 i.video两条POST下载348/402B无大包):旧击穿条件过严(getNaviPage+page_id+bottom/personal_center)+整值换时间戳疑判无效;改任意请求含data_identifier类键即触发,只翻值末字符保格式长度,双通道都击穿,登录/播放/支付/开屏函数不碰
 // Loon 兼容层 + 原样拼接 ZenmoFeiShi/Qx Txvideoad.js(QX 专用)
 // 映射:bodyBytes ↔ binary_body_mode 下的 Uint8Array body
 (function ($loonRequest, $loonResponse, $loonDone) {
 var $request = Object.assign({}, $loonRequest, { bodyBytes: $loonRequest.body });
 var $response = typeof $loonResponse === "object" && $loonResponse ? Object.assign({}, $loonResponse, { bodyBytes: $loonResponse.body }) : undefined;
-// 临时诊断日志(排查开屏),确认后删除
-var $txB = $loonRequest.body, $txS = $response ? "resp" : "req";
-var $txBody = $response ? $response.bodyBytes : $txB;
-console.log("[txdiag] " + $txS + " " + $loonRequest.url + " type=" + Object.prototype.toString.call($txBody) + " len=" + ($txBody && ($txBody.length || $txBody.byteLength)) + " head=" + ($txBody && $txBody.length ? Array.prototype.slice.call($txBody, 0, 12).map(function (x) { return (x < 16 ? "0" : "") + x.toString(16); }).join("") : "") + " func=" + ($txBody && $txBody.length ? (String.fromCharCode.apply(null, Array.prototype.slice.call($txBody, 0, 400)).match(/\/trpc\.[\w.]+\/\w+/) || [""])[0] : ""));
 var $done = function (r) {
-  console.log("[txdiag] " + $txS + " modified=" + !!(r && (r.bodyBytes || r.body)));
   $loonDone(r && r.bodyBytes ? { body: new Uint8Array(r.bodyBytes) } : r);
 };
 (() => {
@@ -555,28 +550,35 @@ var $done = function (r) {
     if (!fr) return null;
     const hd = parse(u8, fr.hs, fr.he), fn = hd && hd.find(x => x.f === 7 && x.w === 2);
     const func = fn ? ascii(u8, fn.vs, fn.e) : null;
-    if (!blockOnly && func && /\/getNaviPage$/.test(func) && find(u8, utf8("page_id"), fr.he, u8.length) >= 0 && (find(u8, utf8("bottom"), fr.he, u8.length) >= 0 || find(u8, utf8("personal_center"), fr.he, u8.length) >= 0 || find(u8, utf8("user_center"), fr.he, u8.length) >= 0)) {
-      // opblock原法(首处改时间戳)扩到全部data_identifier:每页一条标识,只改首处时个人中心
-      // 那条原样上送,二次冷启动服务端判无变化回小包,App渲染本地默认运营列(首次登录无缓存故干净)。
-      // 只认精确键名data_identifier(前界为引号或map长度字节),不碰device_identifier/etag,不置零。
-      const key = utf8("data_identifier"), out = u8.slice();
+    const BLOCK_RE = /(splash|popup|dialog|pendant|touchpoint|float_window|kandian|highlight.*(?:popup|point)|getHomeGrowPopup|PromotionHub)/i;
+    const bustSkip = func && (BLOCK_FUNCS.indexOf(func) >= 0 || BLOCK_RE.test(func) || /(login|pay|order|play.*(?:info|url)|video.*info)/i.test(func));
+    if (!bustSkip) {
+      // 小包证据:服务端判无变化回348/402B,全量页没下发,响应清理无机会。
+      // 旧条件(getNaviPage+page_id+bottom/personal_center)任一不符就漏击穿;
+      // 整值换零填充时间戳改变标识格式,服务端可能判无效回小包。
+      // 改:任意请求(i.video/api6.poll双通道)含标识键即触发,只翻值末字符,
+      // 长度/字符集/格式全保留,值必然不同于缓存版。
+      const out = u8.slice();
       let changed = 0;
-      const isAlnum = c => (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c === 95 || c === 45;
-      for (let kp = fr.he; (kp = find(out, key, kp, out.length)) >= 0; kp += key.length) {
-        if (kp > 0 && out[kp - 1] !== 0x22 && out[kp - 1] !== key.length) continue;
-        let p = kp + key.length;
-        const limit = Math.min(out.length, p + 8);
-        while (p < limit && !isAlnum(out[p])) p++;
-        const st = p;
-        while (p < out.length && isAlnum(out[p]) && p - st < 128) p++;
-        if (p > st) {
-          const id = utf8(("0000000000000000000" + Date.now()).slice(-(p - st)));
-          if (id.length === p - st) { out.set(id, st); changed++; }
+      const isTok = c => (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c === 95 || c === 45 || c === 46;
+      for (const kn of ["data_identifier", "dataIdentifier", "cache_identifier", "cacheIdentifier"]) {
+        const key = utf8(kn);
+        for (let kp = fr.he; (kp = find(out, key, kp, out.length)) >= 0; kp += key.length) {
+          if (kp > 0 && isTok(out[kp - 1])) continue;
+          let p = kp + key.length;
+          const limit = Math.min(out.length, p + 10);
+          while (p < limit && !isTok(out[p])) p++;
+          const st = p;
+          while (p < out.length && isTok(out[p]) && p - st < 256) p++;
+          if (p > st) {
+            const i = p - 1, c = out[i];
+            out[i] = c >= 48 && c <= 57 ? 48 + (c - 47) % 10 : c >= 65 && c <= 90 ? 65 + (c - 64) % 26 : c >= 97 && c <= 122 ? 97 + (c - 96) % 26 : c === 95 ? 45 : 95;
+            changed++;
+          }
         }
       }
       if (changed) return gz ? gzip(out) : out;
     }
-    const BLOCK_RE = /(splash|popup|dialog|pendant|touchpoint|float_window|kandian|highlight.*(?:popup|point)|getHomeGrowPopup|PromotionHub)/i;
     if (!func || (BLOCK_FUNCS.indexOf(func) < 0 && !BLOCK_RE.test(func))) return null;
     if (/(?:getNaviPage|GetTabList|login|pay|order|play.*(?:info|url)|video.*info)/i.test(func) && BLOCK_FUNCS.indexOf(func) < 0) return null;
     const nb = utf8(func.slice(func.lastIndexOf("/") + 1)), out = u8.slice();
