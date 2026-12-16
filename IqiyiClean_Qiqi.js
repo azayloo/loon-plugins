@@ -1,4 +1,4 @@
-// 爱奇艺净化·七七自写 v20261215
+// 爱奇艺净化·七七自写 v20261216 iqclean-v20261216-bottomid
 // 目标：去开屏/大屏推荐/信息流广告，底栏只留首页/会员/我的。保播放/登录/搜索。
 const url = $request.url;
 let body = $response.body;
@@ -8,35 +8,50 @@ try {
   const adAlias = (a) => !!a && /(^|_)(ad|ads)(_|$)|ad_mobile|ad_trueview|focus|vip_opr|banner_ad|promotion/.test(a);
 
   if (url.includes("/bottom_theme")) {
-    // 底栏接口下发：只留首页/会员/我的，免费和中间加号清掉（按标题过滤，不依赖 id）
-    const keep = ["首页", "会员", "我的"];
+    // 底栏只留首页/会员/我的。条目靠 _id 区分：29首页 31会员中心 34我的 35发现 184随刻视频（旧版按标题过滤会漏）
+    const keepIds = ["29", "31", "34"];
+    const keepTitles = ["首页", "会员", "我的"];
+    const dropTitles = ["随刻", "发现", "免费"];
+    const titleOf = (i) => String(i?.title || i?.name || i?.text || i?.tab_name || i?.tabName || "");
+    const keepItem = (i) => {
+      if (i && i._id != null && String(i._id) !== "") return keepIds.includes(String(i._id));
+      const t = titleOf(i);
+      return keepTitles.some(k => t.includes(k)) && !dropTitles.some(d => t.includes(d));
+    };
     const walk = (o) => {
-      if (Array.isArray(o)) { o.forEach(walk); return o; }
+      if (Array.isArray(o)) { o.forEach(walk); return; }
       if (o && typeof o === "object") {
         for (const k of Object.keys(o)) {
-          if (Array.isArray(o[k]) && o[k].length && o[k].some(i => i && (i.title || i.name || i.text))) {
-            const filtered = o[k].filter(i => {
-              const t = String(i.title || i.name || i.text || "");
-              return keep.some(kk => t.includes(kk));
-            });
-            if (filtered.length >= 2) o[k] = filtered;
-          } else walk(o[k]);
+          const v = o[k];
+          if (Array.isArray(v) && v.length >= 3 && v.some(i => i && (keepIds.includes(String(i._id)) || dropTitles.some(d => titleOf(i).includes(d))))) {
+            const filtered = v.filter(keepItem);
+            if (filtered.length >= 2) { o[k] = filtered; filtered.forEach((it, idx) => { if (it && typeof it === "object" && "show_order" in it) it.show_order = idx + 1; }); continue; }
+          }
+          walk(v);
         }
       }
-      return o;
     };
     walk(obj);
-    // 修复排序
-    const fix = (o) => { if (o && typeof o === "object") { if (Array.isArray(o)) o.forEach((v,i)=>{ if(v&&typeof v==="object"&&"show_order" in v) v.show_order=i+1; fix(v);}); else Object.values(o).forEach(fix); } };
-    fix(obj);
   } else if (url.includes("/home_top_menu")) {
-    if (obj?.cards?.[0]?.items) obj.cards[0].items = obj.cards[0].items.filter(i => !["1017","8196"].includes(String(i._id)));
+    if (obj?.cards?.[0]?.items) obj.cards[0].items = obj.cards[0].items.filter(i => !["1017","8196","4525518866820370"].includes(String(i._id)));
   } else if (url.includes("/mixer")) {
     if (obj?.errorCode === 0) { delete obj.adSlots; delete obj.splashLottieFile; delete obj.splashUiConfig; }
   } else if (url.includes("/common_switch")) {
-    if (obj?.content?.resource) ["activities","ai_guide","cast_device_ad","flow_promotion","growth_award","ip_restriction_ad","ppc_feed_insert","speed_ad","vip_tips","vipgrowth_value","vr"].forEach(k=>delete obj.content.resource[k]);
+    if (obj?.content?.resource) ["activities","ai_guide","cast_device_ad","flow_promotion","growth_award","ip_restriction_ad","ppc_feed_insert","second_floor_guide","speed_ad","vip_tips","vipgrowth_value","vr"].forEach(k=>delete obj.content.resource[k]);
   } else if (url.includes("/getMyMenus")) {
-    if (Array.isArray(obj?.data)) obj.data = obj.data.filter(i => !["wd_liebiao_2","wd_liebiao_3","wd_liebiao_4"].includes(i?.statistic?.block));
+    // 我的页：清运营模块/入口，保下载/历史/收藏/预约/订单/设置/客服等
+    const opRe = /金币|任务中心|福利中心|商城|游戏中心|抽奖|问卷|借钱|贷款|保险|活动中心|奇秀|会员购|签到|积分兑换|赚钱|直播中心/;
+    const keepRe = /设置|客服|帮助|下载|历史|收藏|预约|订单|账号|设备|离线|观看|反馈|青少年/;
+    const tOf = (i) => String(i?.title || i?.name || i?.text || i?.menuName || i?.label || "");
+    const isOp = (i) => { const t = tOf(i); return !!t && opRe.test(t) && !keepRe.test(t); };
+    if (Array.isArray(obj?.data)) {
+      obj.data = obj.data.filter(i => !["wd_liebiao_2","wd_liebiao_3","wd_liebiao_4"].includes(i?.statistic?.block) && !isOp(i));
+      for (const item of obj.data) {
+        if (Array.isArray(item?.menuList)) item.menuList = item.menuList.filter(i => i?.menuType !== 121 && !isOp(i));
+        if (Array.isArray(item?.list)) item.list = item.list.filter(i => !isOp(i));
+      }
+      obj.data = obj.data.filter(i => !(Array.isArray(i?.menuList) && i.menuList.length === 0 && isOp(i)));
+    }
   } else if (url.includes("search.video.iqiyi.com")) {
     if (obj?.data) obj.data = [{query:"搜索内容"}];
   } else if (url.includes("/views_comment")) {
