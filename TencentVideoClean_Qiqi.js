@@ -1,4 +1,4 @@
-// txclean-v20261216-resp6 小包证据(15:29 i.video两条POST下载348/402B无大包):旧击穿条件过严(getNaviPage+page_id+bottom/personal_center)+整值换时间戳疑判无效;改任意请求含data_identifier类键即触发,只翻值末字符保格式长度,双通道都击穿,登录/播放/支付/开屏函数不碰
+// txclean-v20261216-feed7 小包证据(15:29 i.video两条POST下载348/402B无大包):旧击穿条件过严(getNaviPage+page_id+bottom/personal_center)+整值换时间戳疑判无效;改任意请求含data_identifier类键即触发,只翻值末字符保格式长度,双通道都击穿,登录/播放/支付/开屏函数不碰
 // Loon 兼容层 + 原样拼接 ZenmoFeiShi/Qx Txvideoad.js(QX 专用)
 // 映射:bodyBytes ↔ binary_body_mode 下的 Uint8Array body
 (function ($loonRequest, $loonResponse, $loonDone) {
@@ -19,7 +19,7 @@ var $done = function (r) {
   let IN_PC = false;
   const AD_MODULE_IDS = ["outerPaster"];
   const POPUP_RE = /(popup|dialog|pendant|float_window|floatwindow|splash|highlight_popup|kandian)/i;
-  const MARKERS = ["AdFeedInfo", "AdResponseInfo", "InnerAd", "LoadingConfig", "PreloadResourceInfo", "GetTabListRsp", "_ad", "teenager_popup_ctrl", "pb.AdFeed", "popup", "Popup", "dialog", "Dialog", "pendant", "float_window", "splash", "Splash", "看点"].concat(DROP_MODULES).concat(OP_TITLES);
+  const MARKERS = ["AdFeedInfo", "AdResponseInfo", "InnerAd", "LoadingConfig", "PreloadResourceInfo", "GetTabListRsp", "_ad", "teenager_popup_ctrl", "pb.AdFeed", "popup", "Popup", "dialog", "Dialog", "pendant", "float_window", "splash", "Splash", "看点", "点击查看更多", "了解详情", "广告创意", "ad_info", "is_ad", "ad_type", "advertiser", "feed_ad", "banner_ad", "AdFeed", "advert"].concat(DROP_MODULES).concat(OP_TITLES);
   const BLOCK_FUNCS = [
     "/trpc.business_splash.ad_ssp_splash.splashService/GetSplashPreload",
     "/trpc.business_splash.ad_ssp_splash.splashService/GetSplashRealtimePoll",
@@ -399,14 +399,14 @@ var $done = function (r) {
       if (k.w !== 2 || (k.f !== 1 && k.f !== 2 && k.f !== 10)) continue;
       if (k.f === 10 && has("AdFeedInfo", k.vs, k.e) && wrapsAny(b, k)) return true;
       const t = anyName(b, k.vs, k.e);
-      if (t && AD_ANY.indexOf(t) >= 0) return true;
+      if (t && (AD_ANY.indexOf(t) >= 0 || /(?:^|[^a-z])Ad(?:[^a-z]|$)|Advert|FeedAd|BannerAd|CarouselAd/.test(t))) return true;
     }
     const f1 = kids.find(k => k.f === 1 && k.w === 2), f2 = kids.find(k => k.f === 2 && k.w === 2);
     if (f1 && f2 && f2.e - f2.vs > 3 && f2.e - f2.vs < 64) {
       const t = ascii(b, f2.vs, f2.e), id = ascii(b, f1.vs, f1.e);
       if (t && DROP_MODULES.indexOf(t) >= 0) return true;
       if (id && DROP_MODULES.indexOf(id) >= 0) return true;
-      if (t && id !== null && /^[a-z0-9_]+$/.test(t) && /(^ad_|_ad_|_ad$)/.test(t) && (id === "" || /\.\d+\.\d+$/.test(id))) return true;
+      if (t && id !== null && /^[a-z0-9_]+$/.test(t) && /(^ad_|_ad_|_ad$|feed_ad|banner_ad|carousel_ad|advert)/.test(t) && (id === "" || /\.\d+\.\d+$/.test(id))) return true;
     }
     if (f1 && f2) {
       const t2 = ascii(b, f2.vs, f2.e), id2 = ascii(b, f1.vs, f1.e);
@@ -417,6 +417,16 @@ var $done = function (r) {
     }
     const f6 = kids.find(k => k.f === 6 && k.w === 2);
     if (f6 && FEED_MODULE_TAGS.indexOf(ascii(b, f6.vs, f6.e)) >= 0 && has("AdFeedInfo", x.vs, x.e) && adOnlyAtPath(b, kids)) return true;
+    // 首页/各频道信息流广告卡与顶部轮播广告:内嵌在feed响应里,
+    // 强信号组合判定,限元素大小避免误删含正常内容的父模块(父模块靠递归清子卡)
+    const hasJsonKid = kids.some(k => k.w === 2 && k.e > k.vs && (b[k.vs] === 0x7b || b[k.vs] === 0x5b));
+    if (x.e - x.vs < 60000 && !hasJsonKid) {
+      const keepF = anyKeep(b, x.vs, x.e);
+      if (!keepF && has("点击查看更多", x.vs, x.e) && has("了解详情", x.vs, x.e)) return true;
+      if (!keepF && has("广告创意", x.vs, x.e)) return true;
+      if (!keepF && has("pb.AdFeed", x.vs, x.e)) return true;
+      if (!keepF && has("AdFeedInfo", x.vs, x.e) && (has("advertiser", x.vs, x.e) || has("ad_info", x.vs, x.e) || has("is_ad", x.vs, x.e))) return true;
+    }
     if (IN_PC) {
       const hasKeep = anyKeep(b, x.vs, x.e);
       if (!hasKeep && has("pb.AdFeed", x.vs, x.e)) return true;
@@ -468,7 +478,8 @@ var $done = function (r) {
       for (const it of v) {
         let str = JSON.stringify(it) || "";
         try { str += decodeURIComponent(str); } catch (e) {}
-        const hasOp = OP_TITLES.some(t => str.indexOf(t) >= 0) || str.indexOf("user_center_more_function") >= 0 || str.indexOf("pb.AdFeed") >= 0 || /"[^"]*(popup|dialog|pendant|float_window|splash|kandian)[^"]*"\s*:/i.test(str) || (str.indexOf("看点") >= 0 && /popup|dialog|float/i.test(str));
+        const hasAd = (str.indexOf("点击查看更多") >= 0 && str.indexOf("了解详情") >= 0) || str.indexOf("广告创意") >= 0 || /"is_ad"\s*:\s*(1|true)/.test(str) || str.indexOf("\"ad_info\"") >= 0 || str.indexOf("pb.AdFeed") >= 0;
+        const hasOp = hasAd || OP_TITLES.some(t => str.indexOf(t) >= 0) || str.indexOf("user_center_more_function") >= 0 || str.indexOf("pb.AdFeed") >= 0 || /"[^"]*(popup|dialog|pendant|float_window|splash|kandian)[^"]*"\s*:/i.test(str) || (str.indexOf("看点") >= 0 && /popup|dialog|float/i.test(str));
         const hasKeep = KEEP_TITLES.some(t => str.indexOf(t) >= 0);
         if (hasOp && !hasKeep && str.length < 20000) { changed = true; continue; }
         const r = jsonCleanVal(it);
@@ -495,7 +506,7 @@ var $done = function (r) {
     while (vs < x.e && (b[vs] === 0x20 || b[vs] === 0x09 || b[vs] === 0x0a || b[vs] === 0x0d)) vs++;
     const c = b[vs];
     if (c !== 0x7b && c !== 0x5b) return null;
-    if (!IN_PC && !has("popup", x.vs, x.e) && !has("Popup", x.vs, x.e) && !has("dialog", x.vs, x.e) && !has("pendant", x.vs, x.e) && !has("float_window", x.vs, x.e) && !has("看点", x.vs, x.e)) return null;
+    if (!IN_PC && !has("点击查看更多", x.vs, x.e) && !has("广告创意", x.vs, x.e) && !has("is_ad", x.vs, x.e) && !has("ad_info", x.vs, x.e) && !has("popup", x.vs, x.e) && !has("Popup", x.vs, x.e) && !has("dialog", x.vs, x.e) && !has("pendant", x.vs, x.e) && !has("float_window", x.vs, x.e) && !has("看点", x.vs, x.e)) return null;
     if (IN_PC && !anyOp(b, x.vs, x.e) && !has("user_center_more_function", x.vs, x.e) && !has("pb.AdFeed", x.vs, x.e) && !has("popup", x.vs, x.e)) return null;
     const js = text(b, x.vs, x.e);
     if (!js) return null;
@@ -602,7 +613,7 @@ var $done = function (r) {
     if (!fr) return null;
     const hd = parse(u8, fr.hs, fr.he), fn = hd && hd.find(x => x.f === 7 && x.w === 2);
     const func = fn ? ascii(u8, fn.vs, fn.e) : null;
-    const BLOCK_RE = /(splash|popup|dialog|pendant|touchpoint|float_window|kandian|highlight.*(?:popup|point)|getHomeGrowPopup|PromotionHub)/i;
+    const BLOCK_RE = /(splash|popup|dialog|pendant|touchpoint|float_window|kandian|highlight.*(?:popup|point)|getHomeGrowPopup|PromotionHub|ad_ssp|slotad|feedad|bannerad|advert)/i;
     const bustSkip = func && (BLOCK_FUNCS.indexOf(func) >= 0 || BLOCK_RE.test(func) || /(login|pay|order|play.*(?:info|url)|video.*info)/i.test(func));
     if (!bustSkip) {
       // 小包证据:服务端判无变化回348/402B,全量页没下发,响应清理无机会。
