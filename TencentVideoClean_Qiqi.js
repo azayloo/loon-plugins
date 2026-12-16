@@ -1,4 +1,4 @@
-// txclean-v20261216-bust5 小包证据(15:29 i.video两条POST下载348/402B无大包):旧击穿条件过严(getNaviPage+page_id+bottom/personal_center)+整值换时间戳疑判无效;改任意请求含data_identifier类键即触发,只翻值末字符保格式长度,双通道都击穿,登录/播放/支付/开屏函数不碰
+// txclean-v20261216-resp6 小包证据(15:29 i.video两条POST下载348/402B无大包):旧击穿条件过严(getNaviPage+page_id+bottom/personal_center)+整值换时间戳疑判无效;改任意请求含data_identifier类键即触发,只翻值末字符保格式长度,双通道都击穿,登录/播放/支付/开屏函数不碰
 // Loon 兼容层 + 原样拼接 ZenmoFeiShi/Qx Txvideoad.js(QX 专用)
 // 映射:bodyBytes ↔ binary_body_mode 下的 Uint8Array body
 (function ($loonRequest, $loonResponse, $loonDone) {
@@ -275,6 +275,25 @@ var $done = function (r) {
         if (p + l > e) return null;
         out.push({ f: f, w: w, s: ts, vs: p, e: p + l });
         p += l;
+      } else if (w === 3) {
+        // group: scan to matching end-group tag
+        let depth = 1, q = p, ok = false;
+        while (q < e) {
+          const kk = rv(b, q, e);
+          if (kk < 8) break;
+          q = VP;
+          const ww = kk % 8;
+          if (ww === 3) depth++;
+          else if (ww === 4) { if (--depth === 0) { ok = true; break; } }
+          else if (ww === 0) { if (rv(b, q, e) < 0) break; q = VP; }
+          else if (ww === 1 || ww === 5) q += ww === 1 ? 8 : 4;
+          else if (ww === 2) { const ll = rv(b, q, e); if (ll < 0) break; q = VP + ll; }
+          else break;
+          if (q > e) break;
+        }
+        if (!ok) return null;
+        out.push({ f: f, w: w, s: ts, vs: p, e: q });
+        p = q;
       } else return null;
     }
     return out;
@@ -326,6 +345,28 @@ var $done = function (r) {
     return lo < arr.length && arr[lo] < e;
   }
   function has(m, s, e) { return inRange(m ? MARK[m] || [] : ALL, s, e); }
+  // 57.64KB大包下发过整列仍在:标题可能以\uXXXX转义/百分号编码/HTML实体下发,
+  // 原始UTF-8搜索全漏,判定与清理都触发不了。补编码形检测。
+  const ENC_CACHE = {};
+  function encForms(t) {
+    if (ENC_CACHE[t]) return ENC_CACHE[t];
+    let u = "", pc = "", en = "";
+    for (const ch of t) {
+      const c = ch.codePointAt(0);
+      if (c > 127) { u += "\\u" + c.toString(16).padStart(4, "0"); en += "&#" + c + ";"; }
+      else u += ch, en += ch;
+    }
+    pc = encodeURIComponent(t);
+    return ENC_CACHE[t] = [u, u.toUpperCase().replace("\\U", "\\u"), pc, pc.toLowerCase(), en];
+  }
+  function hasEnc(b, t, s, e) {
+    for (const f of encForms(t)) if (find(b, utf8(f), s, e) >= 0) return true;
+    return false;
+  }
+  function hasTitle(b, t, s, e) { return has(t, s, e) || hasEnc(b, t, s, e); }
+  function opCount(b, s, e) { return OP_TITLES.filter(t => hasTitle(b, t, s, e)).length; }
+  function anyOp(b, s, e) { return OP_TITLES.some(t => hasTitle(b, t, s, e)); }
+  function anyKeep(b, s, e) { return KEEP_TITLES.some(t => hasTitle(b, t, s, e) || find(b, utf8(t), s, e) >= 0); }
 
   function kidsOf(b, recs, f) {
     const r = [];
@@ -377,9 +418,9 @@ var $done = function (r) {
     const f6 = kids.find(k => k.f === 6 && k.w === 2);
     if (f6 && FEED_MODULE_TAGS.indexOf(ascii(b, f6.vs, f6.e)) >= 0 && has("AdFeedInfo", x.vs, x.e) && adOnlyAtPath(b, kids)) return true;
     if (IN_PC) {
-      const hasKeep = KEEP_TITLES.some(t => find(b, utf8(t), x.vs, x.e) >= 0);
+      const hasKeep = anyKeep(b, x.vs, x.e);
       if (!hasKeep && has("pb.AdFeed", x.vs, x.e)) return true;
-      if (!hasKeep && OP_TITLES.some(t => has(t, x.vs, x.e))) return true;
+      if (!hasKeep && anyOp(b, x.vs, x.e)) return true;
     }
     if ((!f1 || f1.e === f1.vs || AD_MODULE_IDS.indexOf(ascii(b, f1.vs, f1.e)) >= 0) && has("AdFeedInfo", x.vs, x.e) && adAtPath(b, kids)) return true;
     return false;
@@ -425,7 +466,8 @@ var $done = function (r) {
       let changed = false;
       const out = [];
       for (const it of v) {
-        const str = JSON.stringify(it) || "";
+        let str = JSON.stringify(it) || "";
+        try { str += decodeURIComponent(str); } catch (e) {}
         const hasOp = OP_TITLES.some(t => str.indexOf(t) >= 0) || str.indexOf("user_center_more_function") >= 0 || str.indexOf("pb.AdFeed") >= 0 || /"[^"]*(popup|dialog|pendant|float_window|splash|kandian)[^"]*"\s*:/i.test(str) || (str.indexOf("看点") >= 0 && /popup|dialog|float/i.test(str));
         const hasKeep = KEEP_TITLES.some(t => str.indexOf(t) >= 0);
         if (hasOp && !hasKeep && str.length < 20000) { changed = true; continue; }
@@ -454,7 +496,7 @@ var $done = function (r) {
     const c = b[vs];
     if (c !== 0x7b && c !== 0x5b) return null;
     if (!IN_PC && !has("popup", x.vs, x.e) && !has("Popup", x.vs, x.e) && !has("dialog", x.vs, x.e) && !has("pendant", x.vs, x.e) && !has("float_window", x.vs, x.e) && !has("看点", x.vs, x.e)) return null;
-    if (IN_PC && !OP_TITLES.some(t => has(t, x.vs, x.e)) && !has("user_center_more_function", x.vs, x.e) && !has("pb.AdFeed", x.vs, x.e) && !has("popup", x.vs, x.e)) return null;
+    if (IN_PC && !anyOp(b, x.vs, x.e) && !has("user_center_more_function", x.vs, x.e) && !has("pb.AdFeed", x.vs, x.e) && !has("popup", x.vs, x.e)) return null;
     const js = text(b, x.vs, x.e);
     if (!js) return null;
     let o;
@@ -464,17 +506,27 @@ var $done = function (r) {
     return lenField(x.f, utf8(JSON.stringify(r.v)));
   }
   function clean(b, s, e, depth) {
-    if (depth > 48 || !has(null, s, e)) return null;
+    if (depth > 48 || (!has(null, s, e) && !anyOp(b, s, e))) return null;
     const fs = parse(b, s, e);
-    if (!fs) return null;
+    if (!fs) {
+      // 结构变体解析不通时,整段若是JSON(含转义标题)走JSON清理兜底
+      if (IN_PC && anyOp(b, s, e)) {
+        const jf = jsonFieldClean(b, { f: 1, vs: s, e: e });
+        if (jf) {
+          const l = rv(jf, 1, jf.length);
+          if (l >= 0) return jf.subarray(VP, VP + l);
+        }
+      }
+      return null;
+    }
     const edits = new Map();
     for (const x of fs) {
-      if (x.w !== 2 || x.e - x.vs < 2 || !has(null, x.vs, x.e)) continue;
+      if (x.w !== 2 || x.e - x.vs < 2 || (!has(null, x.vs, x.e) && !anyOp(b, x.vs, x.e))) continue;
       const jf = jsonFieldClean(b, x);
       if (jf) { edits.set(x, jf); continue; }
       const kids = parse(b, x.vs, x.e);
       if (!kids || !kids.length) {
-        if (IN_PC && x.e - x.vs < 200000 && OP_TITLES.some(t => has(t, x.vs, x.e)) && !KEEP_TITLES.some(t => find(b, utf8(t), x.vs, x.e) >= 0)) edits.set(x, DROP);
+        if (IN_PC && x.e - x.vs < 200000 && anyOp(b, x.vs, x.e) && !anyKeep(b, x.vs, x.e)) edits.set(x, DROP);
         continue;
       }
       if (isAdElement(b, x, kids)) { edits.set(x, DROP); continue; }
@@ -503,7 +555,7 @@ var $done = function (r) {
         return rebuild(b, s, e, top, edits);
       }
     }
-    IN_PC = find(b, PC_PAGE, s, e) >= 0 || find(b, utf8("personal_center"), s, e) >= 0 || find(b, utf8("user_center"), s, e) >= 0 || find(b, utf8("user_center_more_function"), s, e) >= 0 || OP_TITLES.filter(t => has(t, s, e)).length >= 3;
+    IN_PC = find(b, PC_PAGE, s, e) >= 0 || find(b, utf8("personal_center"), s, e) >= 0 || find(b, utf8("user_center"), s, e) >= 0 || find(b, utf8("user_center_more_function"), s, e) >= 0 || opCount(b, s, e) >= 3;
     if (find(b, PC_PAGE, s, e) >= 0) {
       const f5 = top.find(x => x.f === 5 && x.w === 2 && find(b, PC_PAGE, x.vs, x.e) >= 0);
       if (f5) {
@@ -530,8 +582,8 @@ var $done = function (r) {
     const fr = trpcFrame(u8);
     if (!fr) {
       indexMarkers(u8, 0, u8.length);
-      const pcMark = find(u8, utf8("personal_center"), 0, u8.length) >= 0 || find(u8, utf8("user_center_more_function"), 0, u8.length) >= 0 || (find(u8, utf8("观看历史"), 0, u8.length) >= 0 && find(u8, utf8("帮助反馈"), 0, u8.length) >= 0);
-      if (!pcMark || OP_TITLES.filter(t => has(t, 0, u8.length)).length < 3) return null;
+      const pcMark = find(u8, utf8("personal_center"), 0, u8.length) >= 0 || find(u8, utf8("user_center_more_function"), 0, u8.length) >= 0 || (hasTitle(u8, "观看历史", 0, u8.length) && hasTitle(u8, "帮助反馈", 0, u8.length));
+      if (!pcMark || opCount(u8, 0, u8.length) < 3) return null;
       const body = transform(u8, 0, u8.length);
       if (!body) return null;
       return gz ? gzip(body) : body;
