@@ -1,4 +1,4 @@
-// txclean-v20261216-opblock 我的页运营模块彻底屏蔽(JSON串深清+个人中心缓存击穿+上游同步)
+// txclean-v20261216-popup 首页弹窗+回前台开屏+看点弹窗屏蔽(弹窗模块/JSON深清+弹窗类函数拦截+开屏列表清空)
 // Loon 兼容层 + 原样拼接 ZenmoFeiShi/Qx Txvideoad.js(QX 专用)
 // 映射:bodyBytes ↔ binary_body_mode 下的 Uint8Array body
 (function ($loonRequest, $loonResponse, $loonDone) {
@@ -23,7 +23,8 @@ var $done = function (r) {
   const KEEP_TITLES = ["观看历史", "预约/加追", "订单资产", "专属客服", "视频VIP"];
   let IN_PC = false;
   const AD_MODULE_IDS = ["outerPaster"];
-  const MARKERS = ["AdFeedInfo", "AdResponseInfo", "InnerAd", "LoadingConfig", "PreloadResourceInfo", "GetTabListRsp", "_ad", "teenager_popup_ctrl", "pb.AdFeed"].concat(DROP_MODULES).concat(OP_TITLES);
+  const POPUP_RE = /(popup|dialog|pendant|float_window|floatwindow|splash|highlight_popup|kandian)/i;
+  const MARKERS = ["AdFeedInfo", "AdResponseInfo", "InnerAd", "LoadingConfig", "PreloadResourceInfo", "GetTabListRsp", "_ad", "teenager_popup_ctrl", "pb.AdFeed", "popup", "Popup", "dialog", "Dialog", "pendant", "float_window", "splash", "Splash", "看点"].concat(DROP_MODULES).concat(OP_TITLES);
   const BLOCK_FUNCS = [
     "/trpc.business_splash.ad_ssp_splash.splashService/GetSplashPreload",
     "/trpc.business_splash.ad_ssp_splash.splashService/GetSplashRealtimePoll",
@@ -346,7 +347,7 @@ var $done = function (r) {
     }
     return level;
   }
-  function adBlock(b, k) { return k.some(x => x.f === 4 && x.w === 2 && anyName(b, x.vs, x.e) === "AdFeedInfo"); }
+  function adBlock(b, k) { return k.some(x => (x.f === 3 || x.f === 4) && x.w === 2 && AD_ANY.indexOf(anyName(b, x.vs, x.e)) >= 0); }
   function adAtPath(b, kids) { return blocksAt(b, kids).some(k => adBlock(b, k)); }
   function adOnlyAtPath(b, kids) {
     const l = blocksAt(b, kids);
@@ -374,6 +375,10 @@ var $done = function (r) {
     if (f1 && f2) {
       const t2 = ascii(b, f2.vs, f2.e), id2 = ascii(b, f1.vs, f1.e);
       if ((t2 && DROP_MODULES.some(m => t2.indexOf(m) >= 0)) || (id2 && DROP_MODULES.some(m => id2.indexOf(m) >= 0))) return true;
+      // 首页弹窗/看点弹窗:模块类型或 id 含 popup/dialog/pendant/float/splash 即删(保留标题不删)
+      const hasKeep2 = KEEP_TITLES.some(t => find(b, utf8(t), x.vs, x.e) >= 0);
+      if (!hasKeep2 && ((t2 && POPUP_RE.test(t2)) || (id2 && POPUP_RE.test(id2)))) return true;
+      if (id2 && /^(?:ad_block_\d+|mod_adfeed)$/.test(id2) && has("AdFeedInfo", x.vs, x.e)) return true;
     }
     const f6 = kids.find(k => k.f === 6 && k.w === 2);
     if (f6 && FEED_MODULE_TAGS.indexOf(ascii(b, f6.vs, f6.e)) >= 0 && has("AdFeedInfo", x.vs, x.e) && adOnlyAtPath(b, kids)) return true;
@@ -383,6 +388,8 @@ var $done = function (r) {
       if (!hasKeep && OP_TITLES.some(t => has(t, x.vs, x.e))) return true;
     }
     if ((!f1 || f1.e === f1.vs || AD_MODULE_IDS.indexOf(ascii(b, f1.vs, f1.e)) >= 0) && has("AdFeedInfo", x.vs, x.e) && adAtPath(b, kids)) return true;
+    if (adOnlyAtPath(b, kids)) return true;
+    if (x.f === 1 && adBlock(b, kids)) return true;
     return false;
   }
   function tabFix(b, x) {
@@ -427,7 +434,7 @@ var $done = function (r) {
       const out = [];
       for (const it of v) {
         const str = JSON.stringify(it) || "";
-        const hasOp = OP_TITLES.some(t => str.indexOf(t) >= 0) || str.indexOf("user_center_more_function") >= 0 || str.indexOf("pb.AdFeed") >= 0;
+        const hasOp = OP_TITLES.some(t => str.indexOf(t) >= 0) || str.indexOf("user_center_more_function") >= 0 || str.indexOf("pb.AdFeed") >= 0 || /"[^"]*(popup|dialog|pendant|float_window|splash|kandian)[^"]*"\s*:/i.test(str) || str.indexOf("看点") >= 0 && /popup|dialog|float/i.test(str);
         const hasKeep = KEEP_TITLES.some(t => str.indexOf(t) >= 0);
         if (hasOp && !hasKeep && str.length < 20000) { changed = true; continue; }
         const r = jsonCleanVal(it);
@@ -449,10 +456,11 @@ var $done = function (r) {
     return { v: v, changed: false };
   }
   function jsonFieldClean(b, x) {
-    if (!IN_PC || x.e - x.vs < 20 || x.e - x.vs > 2000000) return null;
+    if (x.e - x.vs < 20 || x.e - x.vs > 2000000) return null;
     const c = b[x.vs];
     if (c !== 0x7b && c !== 0x5b) return null;
-    if (!OP_TITLES.some(t => has(t, x.vs, x.e)) && !has("user_center_more_function", x.vs, x.e)) return null;
+    if (!IN_PC && !has("popup", x.vs, x.e) && !has("Popup", x.vs, x.e) && !has("dialog", x.vs, x.e) && !has("pendant", x.vs, x.e) && !has("float_window", x.vs, x.e) && !has("看点", x.vs, x.e)) return null;
+    if (IN_PC && !OP_TITLES.some(t => has(t, x.vs, x.e)) && !has("user_center_more_function", x.vs, x.e) && !has("popup", x.vs, x.e)) return null;
     const js = text(b, x.vs, x.e);
     if (!js) return null;
     let o;
@@ -555,7 +563,10 @@ var $done = function (r) {
         }
       }
     }
-    if (!func || BLOCK_FUNCS.indexOf(func) < 0) return null;
+    // 首页弹窗/看点/回前台开屏:弹窗类 trpc 函数整类拦截(改名使服务端报错,App 无弹窗兜底)
+    const BLOCK_RE = /(splash|popup|dialog|pendant|touchpoint|float_window|kandian|highlight.*(?:popup|point)|getHomeGrowPopup|PromotionHub)/i;
+    if (!func || (BLOCK_FUNCS.indexOf(func) < 0 && !BLOCK_RE.test(func))) return null;
+    if (/(?:getNaviPage|GetTabList|login|pay|order|play.*(?:info|url)|video.*info)/i.test(func) && BLOCK_FUNCS.indexOf(func) < 0) return null;
     const nb = utf8(func.slice(func.lastIndexOf("/") + 1)), out = u8.slice();
     for (let p = fr.hs; (p = find(out, nb, p, fr.he)) >= 0; p += nb.length) out[p] = out[p] === 0x58 ? 0x59 : 0x58;
     return gz ? gzip(out) : out;
@@ -721,7 +732,7 @@ var $done = function (r) {
     return jRebuild(b, s, e, fs, edits);
   }
   function fixSplash(b, s, e) {
-    if (find(b, utf8("ad_splash"), s, e) < 0 && find(b, utf8("SpaServerData"), s, e) < 0) return null;
+    // cmd 129279 本身就是开屏下发,不再靠 ad_splash 标记(回前台开屏标记可能不同),列表直接清空
     const fs = jFields(b, s, e), edits = new Map();
     for (const x of fs) {
       if ((x.tag === 2 || x.tag === 3 || x.tag === 4) && x.t === 9 && jInt(b, x.vs) > 0) edits.set(x, concat([new Uint8Array(jHeadEnc(x.tag, 9)), jIntEnc(0, 0)]));
