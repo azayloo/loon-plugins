@@ -1,8 +1,7 @@
 #!name = 爱奇艺净化·七七版
-#!desc = 去开屏/首页大屏推荐/信息流广告，底栏只留首页/会员/我的（免费和中间加号关闭），保播放/登录/搜索。七七自写脚本 v20261216（适配 V15.8.0，底栏按 _id 只留首页/会员中心/我的）。前提：Loon 配置页 JS 脚本/复写/MitM 开关全开、证书已信任、屏蔽 QUIC 开；底栏配置 App 有缓存，更新后没变化先清爱奇艺缓存或卸载重装一次再冷启动两次。
+#!desc = 去开屏/大屏/信息流广告，底栏只留首页/会员中心/我的（随刻视频/发现屏蔽），保播放/登录/搜索。适配 V15.8.0。前提：JS脚本/复写/MitM开关全开、证书信任；更新后杀App冷启动两次，底栏没变清缓存或重装一次。
 #!author = Qiqi
 #!icon = https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/66/23/f3/6623f361-dfaa-e4c6-1cdd-9d795d5c0ac2/AppIcon-0-0-1x_U007epad-0-0-0-1-0-0-sRGB-85-220.png/512x512bb.jpg
-#!homepage = https://github.com/fmz200/wool_scripts
 #!system = iOS
 #!tag = 去广告
 
@@ -12,10 +11,6 @@ IP-CIDR,101.227.97.240/32,REJECT,no-resolve
 IP-CIDR,101.227.200.11/32,REJECT,no-resolve
 IP-CIDR,101.227.200.28/32,REJECT,no-resolve
 IP-CIDR,124.192.153.42/32,REJECT,no-resolve
-AND,((DOMAIN,cards.iqiyi.com),(PROTOCOL,QUIC)),REJECT
-AND,((DOMAIN,iface2.iqiyi.com),(PROTOCOL,QUIC)),REJECT
-AND,((DOMAIN,access.if.iqiyi.com),(PROTOCOL,QUIC)),REJECT
-AND,((DOMAIN-SUFFIX,cupid.iqiyi.com),(PROTOCOL,QUIC)),REJECT
 DOMAIN,cr-status.iqiyi.com,REJECT
 DOMAIN,iqiyim.adtrack.enlightent.cn,REJECT
 DOMAIN-SUFFIX,ad.m.iqiyi.com,REJECT
@@ -28,24 +23,25 @@ DOMAIN-SUFFIX,store.iqiyi.com,REJECT
 DOMAIN-SUFFIX,yuedu.iqiyi.com,REJECT
 
 [Rewrite]
-^https?:\/\/act\.vip\.iqiyi\.com\/interact\/api\/v2\/show\? reject-200
-^https?:\/\/iface2\.iqiyi\.com\/ivos\/interact\/video\/data\? reject-200
-^https?:\/\/iface2\.iqiyi\.com\/video\/3\.0\/v_interface_proxy\? reject-200
-^https?:\/\/iface2\.iqiyi\.com\/views_pop\/3\.0\/pop_control\? reject-200
+request if ${url} ~= /^https?:\/\/act\.vip\.iqiyi\.com\/interact\/api\/v2\/show\?/i then reject_dict(200)
+request if ${url} ~= /^https?:\/\/iface2\.iqiyi\.com\/ivos\/interact\/video\/data\?/i then reject_dict(200)
+request if ${url} ~= /^https?:\/\/iface2\.iqiyi\.com\/video\/3\.0\/v_interface_proxy\?/i then reject_dict(200)
+request if ${url} ~= /^https?:\/\/iface2\.iqiyi\.com\/views_pop\/3\.0\/pop_control\?/i then reject_dict(200)
 
 [Script]
-http-response ^https?:\/\/[\d\.]+\/3f1\/cards\.iqiyi\.com\/(views_home\/3\.0\/qy_home|waterfall\/3\.0\/feed)\? script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/IqiyiClean_Qiqi.js, requires-body=true, timeout=60, tag=爱奇艺首页信息流广告
-http-response ^https?:\/\/access\.if\.iqiyi\.com\/3f1\/cards\.iqiyi\.com\/(views_category\/3\.0\/category_home|views_home\/3\.0\/qy_home|waterfall\/3\.0\/feed)\? script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/IqiyiClean_Qiqi.js, requires-body=true, timeout=60, tag=爱奇艺首页信息流广告
-http-response ^https?:\/\/cards\.iqiyi\.com\/views_category\/3\.0\/(category_home|categorylib_content|film_hybrid)\? script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/IqiyiClean_Qiqi.js, requires-body=true, timeout=60, tag=爱奇艺首页信息流广告
-http-response ^https?:\/\/cards\.iqiyi\.com\/(views_home\/3\.0\/qy_home|waterfall\/3\.0\/feed)\? script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/IqiyiClean_Qiqi.js, requires-body=true, timeout=60, tag=爱奇艺首页信息流广告
-http-response ^https?:\/\/cards\.iqiyi\.com\/views_plt\/3\.0\/player_tabs_v2\? script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/IqiyiClean_Qiqi.js, requires-body=true, timeout=60, tag=爱奇艺播放详情页广告
-http-response ^https?:\/\/cards\.iqiyi\.com\/views_search\/3\.0\/(hot_query_)?search\? script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/IqiyiClean_Qiqi.js, requires-body=true, timeout=60, tag=爱奇艺搜索页列表广告
-http-response ^https?:\/\/comment-card\.iqiyi\.com\/views_comment\/3\.0\/long_video_comments\? script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/IqiyiClean_Qiqi.js, requires-body=true, timeout=60, tag=爱奇艺评论区
-http-response ^https?:\/\/iface2\.iqiyi\.com\/aggregate\/3\.0\/getMyMenus\? script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/IqiyiClean_Qiqi.js, requires-body=true, timeout=60, tag=爱奇艺我的页面菜单
-http-response ^https?:\/\/iface2\.iqiyi\.com\/control\/3\.0\/init_proxy\? script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/IqiyiClean_Qiqi.js, requires-body=true, timeout=60, tag=爱奇艺首页左上角天气
-http-response ^https?:\/\/iface2\.iqiyi\.com\/fusion\/3\.0\/common_switch\? script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/IqiyiClean_Qiqi.js, requires-body=true, timeout=60, tag=爱奇艺通用控制
-http-response ^https?:\/\/iface2\.iqiyi\.com\/views\/3\.0\/(bottom_theme|home_top_menu)\? script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/IqiyiClean_Qiqi.js, requires-body=true, timeout=60, tag=爱奇艺底部tab、顶部tab
-http-response ^https?:\/\/search\.video\.iqiyi\.com\/q\? script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/IqiyiClean_Qiqi.js, requires-body=true, timeout=60, tag=爱奇艺搜索框填充词
-http-response ^https?:\/\/(kjp|t7z)\.cupid\.iqiyi\.com\/mixer\? script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/IqiyiClean_Qiqi.js, requires-body=true, timeout=60, tag=爱奇艺开屏广告
-[Mitm]
-hostname = cards.iqiyi.com, iface2.iqiyi.com, access.if.iqiyi.com, comment-card.iqiyi.com, search.video.iqiyi.com, kjp.cupid.iqiyi.com, t7z.cupid.iqiyi.com, act.vip.iqiyi.com
+response if ${url} ~= /^https?:\/\/[\d\.]+\/3f1\/cards\.iqiyi\.com\/(views_home\/3\.0\/qy_home|waterfall\/3\.0\/feed)\?/i then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/IqiyiClean_Qiqi.js") with tag="爱奇艺首页信息流广告", timeout=60, requires_body=true
+response if ${url} ~= /^https?:\/\/access\.if\.iqiyi\.com\/3f1\/cards\.iqiyi\.com\/(views_category\/3\.0\/category_home|views_home\/3\.0\/qy_home|waterfall\/3\.0\/feed)\?/i then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/IqiyiClean_Qiqi.js") with tag="爱奇艺首页信息流广告", timeout=60, requires_body=true
+response if ${url} ~= /^https?:\/\/cards\.iqiyi\.com\/views_category\/3\.0\/(category_home|categorylib_content|film_hybrid)\?/i then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/IqiyiClean_Qiqi.js") with tag="爱奇艺首页信息流广告", timeout=60, requires_body=true
+response if ${url} ~= /^https?:\/\/cards\.iqiyi\.com\/(views_home\/3\.0\/qy_home|waterfall\/3\.0\/feed)\?/i then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/IqiyiClean_Qiqi.js") with tag="爱奇艺首页信息流广告", timeout=60, requires_body=true
+response if ${url} ~= /^https?:\/\/cards\.iqiyi\.com\/views_plt\/3\.0\/player_tabs_v2\?/i then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/IqiyiClean_Qiqi.js") with tag="爱奇艺播放详情页广告", timeout=60, requires_body=true
+response if ${url} ~= /^https?:\/\/cards\.iqiyi\.com\/views_search\/3\.0\/(hot_query_)?search\?/i then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/IqiyiClean_Qiqi.js") with tag="爱奇艺搜索页列表广告", timeout=60, requires_body=true
+response if ${url} ~= /^https?:\/\/comment-card\.iqiyi\.com\/views_comment\/3\.0\/long_video_comments\?/i then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/IqiyiClean_Qiqi.js") with tag="爱奇艺评论区", timeout=60, requires_body=true
+response if ${url} ~= /^https?:\/\/iface2\.iqiyi\.com\/aggregate\/3\.0\/getMyMenus\?/i then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/IqiyiClean_Qiqi.js") with tag="爱奇艺我的页面菜单", timeout=60, requires_body=true
+response if ${url} ~= /^https?:\/\/iface2\.iqiyi\.com\/control\/3\.0\/init_proxy\?/i then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/IqiyiClean_Qiqi.js") with tag="爱奇艺首页左上角天气", timeout=60, requires_body=true
+response if ${url} ~= /^https?:\/\/iface2\.iqiyi\.com\/fusion\/3\.0\/common_switch\?/i then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/IqiyiClean_Qiqi.js") with tag="爱奇艺通用控制", timeout=60, requires_body=true
+response if ${url} ~= /^https?:\/\/iface2\.iqiyi\.com\/views\/3\.0\/(bottom_theme|home_top_menu)\?/i then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/IqiyiClean_Qiqi.js") with tag="爱奇艺底部tab、顶部tab", timeout=60, requires_body=true
+response if ${url} ~= /^https?:\/\/search\.video\.iqiyi\.com\/q\?/i then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/IqiyiClean_Qiqi.js") with tag="爱奇艺搜索框填充词", timeout=60, requires_body=true
+response if ${url} ~= /^https?:\/\/(kjp|t7z)\.cupid\.iqiyi\.com\/mixer\?/i then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/IqiyiClean_Qiqi.js") with tag="爱奇艺开屏广告", timeout=60, requires_body=true
+
+[MITM]
+hostname = -i.vip.iqiyi.com, *.iqiyi.com

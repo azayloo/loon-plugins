@@ -1,4 +1,4 @@
-// 爱奇艺净化·七七自写 v20261216 iqclean-v20261216-bottomtitle
+// 爱奇艺净化·七七自写 v20261216 iqclean-v20261216-bottomdrop
 // 目标：去开屏/大屏推荐/信息流广告，底栏只留首页/会员/我的。保播放/登录/搜索。
 const url = $request.url;
 let body = $response.body;
@@ -10,21 +10,26 @@ try {
   if (url.includes("/bottom_theme")) {
     // 底栏只留首页/会员/我的。条目靠 _id 区分：29首页 31会员中心 34我的 35发现 184随刻视频（旧版按标题过滤会漏）
     const keepIds = ["29", "31", "34"];
+    const dropIds = ["35", "184"];
     const keepTitles = ["首页", "会员", "我的"];
     const dropTitles = ["随刻", "发现", "免费"];
     const titleOf = (i) => String(i?.title || i?.name || i?.text || i?.tab_name || i?.tabName || "");
     const keepItem = (i) => {
-      const t = titleOf(i);
-      // 标题优先：15.8 若 _id 变更，只认 _id 会整表放弃过滤（表现为没变化）
-      if (t) return keepTitles.some(k => t.includes(k)) && !dropTitles.some(d => t.includes(d));
-      return i && i._id != null && keepIds.includes(String(i._id));
+      if (!i || typeof i !== "object") return false;
+      const id = i._id != null ? String(i._id) : "";
+      if (dropIds.includes(id)) return false;
+      if (keepIds.includes(id)) return true;
+      // 标题可能不在 title 字段：整项 JSON 串里找随刻/发现/首页/会员/我的
+      const s = titleOf(i) || JSON.stringify(i);
+      if (dropTitles.some(d => s.includes(d))) return false;
+      return keepTitles.some(k => s.includes(k));
     };
     const walk = (o) => {
       if (Array.isArray(o)) { o.forEach(walk); return; }
       if (o && typeof o === "object") {
         for (const k of Object.keys(o)) {
           const v = o[k];
-          if (Array.isArray(v) && v.length >= 3 && v.some(i => i && (keepIds.includes(String(i._id)) || dropTitles.some(d => titleOf(i).includes(d)) || keepTitles.some(k => titleOf(i).includes(k))))) {
+          if (Array.isArray(v) && v.length >= 3 && v.some(i => i && typeof i === "object" && (keepIds.includes(String(i._id)) || dropIds.includes(String(i._id)) || dropTitles.some(d => JSON.stringify(i).includes(d))))) {
             const filtered = v.filter(keepItem);
             if (filtered.length >= 2) { o[k] = filtered; filtered.forEach((it, idx) => { if (it && typeof it === "object" && "show_order" in it) it.show_order = idx + 1; }); continue; }
           }
