@@ -1,4 +1,4 @@
-// txclean-v20261216-feed8 feed7实机各频道仍全是广告:漏口①非trpc帧/多帧拼接响应只认个人中心直接放行,feed广告不清理;②含JSON子字段的广告卡被hasJsonKid排除,JSON单对象广告不自删;③顶部轮播广告无点击查看更多组合,强信号不足。改多帧逐帧清理+非帧有广告标记即清理+强信号扩(ad_info/advertiser/sponsored/ad_label/creative)+JSON广告对象自删
+// txclean-v20261216-adall9 龍爺要求所有广告入口全屏蔽且不影响使用:广告域名全拦(gdt/dp3/mdt/mazu/pgdt/gdtimg/sdk.e等,见插件[Rule])+请求侧广告函数全拦(splash/popup/dialog/pendant/touchpoint/promotion/reward_ad/vip_ad/banner/carousel/slot/feed/search/download/personal广告/ad_ssp/advert等)+响应侧强信号扩(广告+行动词/is_ad/ad_type/sponsored/promotional/creative+landing)+JSON广告对象扩判;核心护栏:login/pay/order/playinfo/videoinfo/getNaviPage/GetTabList不拦,播放/登录/搜索/下滑/历史/下载保留
 // Loon 兼容层 + 原样拼接 ZenmoFeiShi/Qx Txvideoad.js(QX 专用)
 // 映射:bodyBytes ↔ binary_body_mode 下的 Uint8Array body
 (function ($loonRequest, $loonResponse, $loonDone) {
@@ -19,7 +19,7 @@ var $done = function (r) {
   let IN_PC = false;
   const AD_MODULE_IDS = ["outerPaster"];
   const POPUP_RE = /(popup|dialog|pendant|float_window|floatwindow|splash|highlight_popup|kandian)/i;
-  const MARKERS = ["AdFeedInfo", "AdResponseInfo", "InnerAd", "LoadingConfig", "PreloadResourceInfo", "GetTabListRsp", "_ad", "teenager_popup_ctrl", "pb.AdFeed", "popup", "Popup", "dialog", "Dialog", "pendant", "float_window", "splash", "Splash", "看点", "点击查看更多", "了解详情", "广告创意", "ad_info", "is_ad", "ad_type", "advertiser", "feed_ad", "banner_ad", "AdFeed", "advert", "ad_label", "ad_mark", "adMark", "sponsored", "creative_id", "creative_info", "advertiser_id", "landing_url", "landing_page", "promotion_info", "ad_click", "is_advertisement", "slot_id", "ad_slot", "carousel_ad", "bannerAd", "feedAd"].concat(DROP_MODULES).concat(OP_TITLES);
+  const MARKERS = ["AdFeedInfo", "AdResponseInfo", "InnerAd", "LoadingConfig", "PreloadResourceInfo", "GetTabListRsp", "_ad", "teenager_popup_ctrl", "pb.AdFeed", "popup", "Popup", "dialog", "Dialog", "pendant", "float_window", "splash", "Splash", "看点", "点击查看更多", "了解详情", "广告创意", "广告", "ad_info", "is_ad", "ad_type", "advertiser", "feed_ad", "banner_ad", "AdFeed", "advert", "ad_label", "ad_mark", "adMark", "sponsored", "creative_id", "creative_info", "advertiser_id", "landing_url", "landing_page", "promotion_info", "ad_click", "is_advertisement", "slot_id", "ad_slot", "carousel_ad", "bannerAd", "feedAd", "ad_ssp", "reward_ad", "vip_ad", "promotional", "promotion", "sponsored_content", "carousel", "banner", "pre_roll", "mid_roll", "pause_ad", "roll_ad", "ad_service", "adservice", "gdt.qq.com", "pgdt", "立即下载", "立即查看", "马上下载", "查看详情", "touchpoint", "highlight"].concat(DROP_MODULES).concat(OP_TITLES);
   const BLOCK_FUNCS = [
     "/trpc.business_splash.ad_ssp_splash.splashService/GetSplashPreload",
     "/trpc.business_splash.ad_ssp_splash.splashService/GetSplashRealtimePoll",
@@ -431,6 +431,10 @@ var $done = function (r) {
       if (!keepF && x.e - x.vs < 60000 && (has("ad_info", x.vs, x.e) || has("advertiser", x.vs, x.e) || has("sponsored", x.vs, x.e) || has("ad_label", x.vs, x.e) || has("ad_mark", x.vs, x.e) || has("is_advertisement", x.vs, x.e))) return true;
       if (!keepF && x.e - x.vs < 30000 && has("AdFeedInfo", x.vs, x.e)) return true;
       if (!keepF && has("creative_id", x.vs, x.e) && (has("landing_url", x.vs, x.e) || has("landing_page", x.vs, x.e) || has("ad_click", x.vs, x.e))) return true;
+      if (!keepF && has("广告", x.vs, x.e) && (has("了解详情", x.vs, x.e) || has("点击查看更多", x.vs, x.e) || has("立即下载", x.vs, x.e) || has("立即查看", x.vs, x.e) || has("马上下载", x.vs, x.e))) return true;
+      if (!keepF && x.e - x.vs < 60000 && (has("is_ad", x.vs, x.e) || has("sponsored_content", x.vs, x.e) || has("promotional", x.vs, x.e) || has("ad_ssp", x.vs, x.e) || has("gdt.qq.com", x.vs, x.e) || has("pgdt", x.vs, x.e))) return true;
+      if (!keepF && has("ad_type", x.vs, x.e) && (has("slot_id", x.vs, x.e) || has("ad_slot", x.vs, x.e) || has("creative_id", x.vs, x.e) || has("advertiser", x.vs, x.e))) return true;
+      if (!keepF && x.e - x.vs < 60000 && (has("popup", x.vs, x.e) || has("Popup", x.vs, x.e) || has("pendant", x.vs, x.e) || has("float_window", x.vs, x.e)) && (has("看点", x.vs, x.e) || has("dialog", x.vs, x.e) || has("广告", x.vs, x.e))) return true;
     }
     if (IN_PC) {
       const hasKeep = anyKeep(b, x.vs, x.e);
@@ -483,7 +487,7 @@ var $done = function (r) {
       for (const it of v) {
         let str = JSON.stringify(it) || "";
         try { str += decodeURIComponent(str); } catch (e) {}
-        const hasAd = (str.indexOf("点击查看更多") >= 0 && str.indexOf("了解详情") >= 0) || str.indexOf("广告创意") >= 0 || /"is_ad"\s*:\s*(1|true)/.test(str) || str.indexOf("\"ad_info\"") >= 0 || str.indexOf("pb.AdFeed") >= 0 || str.indexOf("\"advertiser\"") >= 0 || str.indexOf("\"sponsored\"") >= 0 || str.indexOf("\"ad_label\"") >= 0 || /"is_advertisement"\s*:\s*(1|true)/.test(str);
+        const hasAd = (str.indexOf("点击查看更多") >= 0 && str.indexOf("了解详情") >= 0) || str.indexOf("广告创意") >= 0 || (str.indexOf("广告") >= 0 && (str.indexOf("了解详情") >= 0 || str.indexOf("立即下载") >= 0 || str.indexOf("立即查看") >= 0)) || /"is_ad"\s*:\s*(1|true)/.test(str) || str.indexOf("\"ad_info\"") >= 0 || str.indexOf("pb.AdFeed") >= 0 || str.indexOf("\"advertiser\"") >= 0 || str.indexOf("\"sponsored\"") >= 0 || str.indexOf("\"ad_label\"") >= 0 || /"is_advertisement"\s*:\s*(1|true)/.test(str) || str.indexOf("\"sponsored_content\"") >= 0 || str.indexOf("\"promotional\"") >= 0 || str.indexOf("ad_ssp") >= 0 || str.indexOf("gdt.qq.com") >= 0 || (str.indexOf("\"creative_id\"") >= 0 && (str.indexOf("landing") >= 0 || str.indexOf("ad_click") >= 0));
         const hasOp = hasAd || OP_TITLES.some(t => str.indexOf(t) >= 0) || str.indexOf("user_center_more_function") >= 0 || str.indexOf("pb.AdFeed") >= 0 || /"[^"]*(popup|dialog|pendant|float_window|splash|kandian)[^"]*"\s*:/i.test(str) || (str.indexOf("看点") >= 0 && /popup|dialog|float/i.test(str));
         const hasKeep = KEEP_TITLES.some(t => str.indexOf(t) >= 0);
         if (hasOp && !hasKeep && str.length < 20000) { changed = true; continue; }
@@ -496,7 +500,7 @@ var $done = function (r) {
     if (v && typeof v === "object") {
       // JSON单对象本身是广告(轮播/卡片以对象下发)时自删为空对象,此前只删数组元素
       const self = JSON.stringify(v) || "";
-      const directAd = v.is_ad === 1 || v.is_ad === true || v.is_advertisement === 1 || v.is_advertisement === true || "ad_info" in v || "advertiser" in v || "ad_label" in v;
+      const directAd = v.is_ad === 1 || v.is_ad === true || v.is_advertisement === 1 || v.is_advertisement === true || "ad_info" in v || "advertiser" in v || "ad_label" in v || "sponsored_content" in v || v.sponsored === 1 || v.sponsored === true || v.promotional === 1 || v.promotional === true || ("creative_id" in v && ("landing_url" in v || "landing_page" in v || "ad_click" in v)) || ("ad_type" in v && ("slot_id" in v || "ad_slot" in v || "creative_id" in v));
       if (directAd && self.length < 60000 && !KEEP_TITLES.some(t => self.indexOf(t) >= 0)) return { v: {}, changed: true };
       let changed = false;
       const out = {};
@@ -515,8 +519,8 @@ var $done = function (r) {
     while (vs < x.e && (b[vs] === 0x20 || b[vs] === 0x09 || b[vs] === 0x0a || b[vs] === 0x0d)) vs++;
     const c = b[vs];
     if (c !== 0x7b && c !== 0x5b) return null;
-    if (!IN_PC && !has("点击查看更多", x.vs, x.e) && !has("广告创意", x.vs, x.e) && !has("is_ad", x.vs, x.e) && !has("ad_info", x.vs, x.e) && !has("advertiser", x.vs, x.e) && !has("sponsored", x.vs, x.e) && !has("ad_label", x.vs, x.e) && !has("popup", x.vs, x.e) && !has("Popup", x.vs, x.e) && !has("dialog", x.vs, x.e) && !has("pendant", x.vs, x.e) && !has("float_window", x.vs, x.e) && !has("看点", x.vs, x.e)) return null;
-    if (IN_PC && !anyOp(b, x.vs, x.e) && !has("user_center_more_function", x.vs, x.e) && !has("pb.AdFeed", x.vs, x.e) && !has("popup", x.vs, x.e)) return null;
+    if (!IN_PC && !has("点击查看更多", x.vs, x.e) && !has("广告创意", x.vs, x.e) && !has("广告", x.vs, x.e) && !has("is_ad", x.vs, x.e) && !has("ad_info", x.vs, x.e) && !has("advertiser", x.vs, x.e) && !has("sponsored", x.vs, x.e) && !has("ad_label", x.vs, x.e) && !has("popup", x.vs, x.e) && !has("Popup", x.vs, x.e) && !has("dialog", x.vs, x.e) && !has("pendant", x.vs, x.e) && !has("float_window", x.vs, x.e) && !has("看点", x.vs, x.e) && !has("promotional", x.vs, x.e) && !has("ad_ssp", x.vs, x.e) && !has("creative_id", x.vs, x.e)) return null;
+    if (IN_PC && !anyOp(b, x.vs, x.e) && !has("user_center_more_function", x.vs, x.e) && !has("pb.AdFeed", x.vs, x.e) && !has("popup", x.vs, x.e) && !has("is_ad", x.vs, x.e) && !has("ad_info", x.vs, x.e) && !has("advertiser", x.vs, x.e) && !has("广告", x.vs, x.e) && !has("creative_id", x.vs, x.e) && !has("sponsored", x.vs, x.e)) return null;
     const js = text(b, x.vs, x.e);
     if (!js) return null;
     let o;
@@ -657,7 +661,7 @@ var $done = function (r) {
     if (!fr) return null;
     const hd = parse(u8, fr.hs, fr.he), fn = hd && hd.find(x => x.f === 7 && x.w === 2);
     const func = fn ? ascii(u8, fn.vs, fn.e) : null;
-    const BLOCK_RE = /(splash|popup|dialog|pendant|touchpoint|float_window|kandian|highlight.*(?:popup|point)|getHomeGrowPopup|PromotionHub|ad_ssp|slotad|feedad|bannerad|advert)/i;
+    const BLOCK_RE = /(splash|popup|dialog|pendant|touchpoint|float_?window|kandian|highlight.*(?:popup|point)|getHomeGrowPopup|PromotionHub|ad_ssp|reward_ad|vip_ad|promotional|promotion|slot_?ad|feed_?ad|banner|carousel|search_?ad|download_?ad|personal_?center_?ad|push_?ad|speed_?panel_?ad|pre_?roll|mid_?roll|pause_?ad|roll_?ad|advert|ad_?service|adservice|get_?ads?\b|ad_?data|addata|ad_?config|adconfig|sponsored|gdt)/i;
     const bustSkip = func && (BLOCK_FUNCS.indexOf(func) >= 0 || BLOCK_RE.test(func) || /(login|pay|order|play.*(?:info|url)|video.*info)/i.test(func));
     if (!bustSkip) {
       // 小包证据:服务端判无变化回348/402B,全量页没下发,响应清理无机会。
@@ -982,7 +986,7 @@ var $done = function (r) {
       if (b && b.length) {
         if (host === "i.video.qq.com" || host === "api6.poll.video.qq.com") r = onTrpcResponse(b);
         else if (host === "iacc.qq.com") r = onJce(b);
-        else if (host === "config.ab.qq.com" && url.split("?")[0].endsWith("/tab/GetTabRemoteConfig")) r = onAbConfig(b);
+        else if (host === "config.ab.qq.com") r = onAbConfig(b);
       }
       $done(r ? { bodyBytes: toBuf(r) } : {});
     } catch (e) {
