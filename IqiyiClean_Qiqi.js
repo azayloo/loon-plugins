@@ -1,4 +1,4 @@
-// 爱奇艺净化·七七自写 v20261216 iqclean-v20261216-bottomid
+// 爱奇艺净化·七七自写 v20261216 iqclean-v20261216-bottomtitle
 // 目标：去开屏/大屏推荐/信息流广告，底栏只留首页/会员/我的。保播放/登录/搜索。
 const url = $request.url;
 let body = $response.body;
@@ -14,16 +14,17 @@ try {
     const dropTitles = ["随刻", "发现", "免费"];
     const titleOf = (i) => String(i?.title || i?.name || i?.text || i?.tab_name || i?.tabName || "");
     const keepItem = (i) => {
-      if (i && i._id != null && String(i._id) !== "") return keepIds.includes(String(i._id));
       const t = titleOf(i);
-      return keepTitles.some(k => t.includes(k)) && !dropTitles.some(d => t.includes(d));
+      // 标题优先：15.8 若 _id 变更，只认 _id 会整表放弃过滤（表现为没变化）
+      if (t) return keepTitles.some(k => t.includes(k)) && !dropTitles.some(d => t.includes(d));
+      return i && i._id != null && keepIds.includes(String(i._id));
     };
     const walk = (o) => {
       if (Array.isArray(o)) { o.forEach(walk); return; }
       if (o && typeof o === "object") {
         for (const k of Object.keys(o)) {
           const v = o[k];
-          if (Array.isArray(v) && v.length >= 3 && v.some(i => i && (keepIds.includes(String(i._id)) || dropTitles.some(d => titleOf(i).includes(d))))) {
+          if (Array.isArray(v) && v.length >= 3 && v.some(i => i && (keepIds.includes(String(i._id)) || dropTitles.some(d => titleOf(i).includes(d)) || keepTitles.some(k => titleOf(i).includes(k))))) {
             const filtered = v.filter(keepItem);
             if (filtered.length >= 2) { o[k] = filtered; filtered.forEach((it, idx) => { if (it && typeof it === "object" && "show_order" in it) it.show_order = idx + 1; }); continue; }
           }
@@ -40,7 +41,7 @@ try {
     if (obj?.content?.resource) ["activities","ai_guide","cast_device_ad","flow_promotion","growth_award","ip_restriction_ad","ppc_feed_insert","second_floor_guide","speed_ad","vip_tips","vipgrowth_value","vr"].forEach(k=>delete obj.content.resource[k]);
   } else if (url.includes("/getMyMenus")) {
     // 我的页：清运营模块/入口，保下载/历史/收藏/预约/订单/设置/客服等
-    const opRe = /金币|任务中心|福利中心|商城|游戏中心|抽奖|问卷|借钱|贷款|保险|活动中心|奇秀|会员购|签到|积分兑换|赚钱|直播中心/;
+    const opRe = /金币|任务中心|福利中心|商城|游戏中心|抽奖|问卷|借钱|贷款|保险|活动中心|奇秀|会员购|签到|积分兑换|赚钱|直播中心|藏品|免流量|创作中心|桃豆|一起聊|观影报告|钱包/;
     const keepRe = /设置|客服|帮助|下载|历史|收藏|预约|订单|账号|设备|离线|观看|反馈|青少年/;
     const tOf = (i) => String(i?.title || i?.name || i?.text || i?.menuName || i?.label || "");
     const isOp = (i) => { const t = tOf(i); return !!t && opRe.test(t) && !keepRe.test(t); };
