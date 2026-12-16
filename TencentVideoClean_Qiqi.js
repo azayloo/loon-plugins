@@ -1,4 +1,4 @@
-// txclean-v20261216-bust15
+// txclean-v20261216-carousel16
 // Loon 兼容层 + 原样拼接 ZenmoFeiShi/Qx Txvideoad.js(QX 专用)
 // 映射:bodyBytes ↔ binary_body_mode 下的 Uint8Array body
 (function ($loonRequest, $loonResponse, $loonDone) {
@@ -16,7 +16,7 @@ var $done = function (r) {
   const OP_TITLES = ["金币中心","游戏福利","GOODS商城","免费领绿钻","免费领会员","摸鱼免费玩","个性装扮","我的金币","我的游戏","草场地订单","我的资产","免流量领会员","领权益送会员","体育VIP","JUMP卡上新","优惠宽带","更多"];
   const KEEP_TITLES = ["帮助反馈","帮助与反馈","观看历史","下载","预约","加追","收藏","订单资产","设备","设置","专属客服"];
   const AD_MODULE_IDS = ["outerPaster"];
-  const MARKERS = ["AdFeedInfo", "AdResponseInfo", "InnerAd", "LoadingConfig", "PreloadResourceInfo", "GetTabListRsp", "_ad", "teenager_popup_ctrl"].concat(DROP_MODULES).concat(OP_TITLES).concat(["立即下载","了解详情"]);
+  const MARKERS = ["AdFeedInfo", "AdResponseInfo", "InnerAd", "LoadingConfig", "PreloadResourceInfo", "GetTabListRsp", "_ad", "teenager_popup_ctrl"].concat(DROP_MODULES).concat(OP_TITLES).concat(["立即下载","了解详情","广告","查看完整视频","广告创意","carousel","Carousel","banner","Banner","focus_pic","focusPic","rotation","top_recommend","recommend_banner","轮播"]);
   const BLOCK_FUNCS = [
     "/trpc.business_splash.ad_ssp_splash.splashService/GetSplashPreload",
     "/trpc.business_splash.ad_ssp_splash.splashService/GetSplashRealtimePoll",
@@ -344,7 +344,47 @@ var $done = function (r) {
     const w = parse(b, k.vs, k.e);
     return !!w && w.some(z => z.f === 2 && z.w === 2 && anyName(b, z.vs, z.e));
   }
+  const AD_LABEL = utf8("广告");
+  function hasAdLabel(b, s, e) {
+    for (let p = s; (p = find(b, AD_LABEL, p, e)) >= 0; p += AD_LABEL.length) {
+      if (p > s && b[p - 1] === 6) return true;
+      if (p > s && b[p - 1] === 0x22 && b[p + 6] === 0x22) return true;
+    }
+    return false;
+  }
+  function countHas(m, s, e) {
+    const arr = MARK[m] || [];
+    let n = 0;
+    for (const p of arr) if (p >= s && p < e) n++;
+    return n;
+  }
+  function isCarouselModule(b, x, kids) {
+    const size = x.e - x.vs;
+    if (size < 2000 || size > 1048576) return false;
+    if (find(b, utf8("重磅热播"), x.vs, x.e) >= 0) return false;
+    if (KEEP_TITLES.some(t => find(b, utf8(t), x.vs, x.e) >= 0)) return false;
+    const idHit = ["carousel","Carousel","banner","Banner","focus_pic","focusPic","rotation","top_recommend","recommend_banner","轮播"].some(m => has(m, x.vs, x.e));
+    const byField = {};
+    for (const k of kids) if (k.w === 2) (byField[k.f] = byField[k.f] || []).push(k);
+    let slides = null;
+    for (const f in byField) if (byField[f].length >= 3 && (!slides || byField[f].length > slides.length)) slides = byField[f];
+    if (!slides) return idHit && hasAdLabel(b, x.vs, x.e);
+    const big = slides.filter(k => k.e - k.vs > 800).length;
+    if (big < 3) return false;
+    const gridCards = slides.filter(k => find(b, utf8("更新至"), k.vs, k.e) >= 0).length;
+    if (gridCards >= Math.ceil(slides.length / 2)) return false;
+    if (idHit) return true;
+    if (hasAdLabel(b, x.vs, x.e)) return true;
+    if (has("查看完整视频", x.vs, x.e)) return true;
+    return false;
+  }
   function isAdElement(b, x, kids) {
+    if (isCarouselModule(b, x, kids)) return true;
+    if (x.e - x.vs < 524288 && hasAdLabel(b, x.vs, x.e) && !KEEP_TITLES.some(t => find(b, utf8(t), x.vs, x.e) >= 0) && find(b, utf8("重磅热播"), x.vs, x.e) < 0) {
+      const cnt = {}; let container = false;
+      for (const k of kids) { cnt[k.f] = (cnt[k.f] || 0) + 1; if (cnt[k.f] >= 3 && k.w === 2 && k.e - k.vs > 800) container = true; }
+      if (!container) return true;
+    }
     if (x.e - x.vs < 65536 && has("了解详情", x.vs, x.e) && find(b, utf8("广告"), x.vs, x.e) >= 0 && !["帮助反馈","帮助与反馈","观看历史"].some(t => find(b, utf8(t), x.vs, x.e) >= 0)) {
       const cnt = {}; let container = false;
       for (const k of kids) { cnt[k.f] = (cnt[k.f] || 0) + 1; if (cnt[k.f] >= 3 && k.w === 2) container = true; }
@@ -517,7 +557,7 @@ var $done = function (r) {
     const hd = parse(u8, fr.hs, fr.he), fn = hd && hd.find(x => x.f === 7 && x.w === 2);
     const func = fn ? ascii(u8, fn.vs, fn.e) : null;
     if (!func) return null;
-    if (BLOCK_FUNCS.indexOf(func) >= 0) {
+    if (BLOCK_FUNCS.indexOf(func) >= 0 || (!CORE_FUNC.test(func) && /(carousel|banner|focuspic|focus_pic|rotation|toprecommend|top_recommend)/i.test(func))) {
       const nb = utf8(func.slice(func.lastIndexOf("/") + 1)), out = u8.slice();
       for (let p = fr.hs; (p = find(out, nb, p, fr.he)) >= 0; p += nb.length) out[p] = out[p] === 0x58 ? 0x59 : 0x58;
       return gz ? gzip(out) : out;
