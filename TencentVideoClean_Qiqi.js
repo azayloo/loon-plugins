@@ -1,14 +1,10 @@
+// txclean-v20261216-replica-bust12
 // Loon 兼容层 + 原样拼接 ZenmoFeiShi/Qx Txvideoad.js(QX 专用)
 // 映射:bodyBytes ↔ binary_body_mode 下的 Uint8Array body
 (function ($loonRequest, $loonResponse, $loonDone) {
 var $request = Object.assign({}, $loonRequest, { bodyBytes: $loonRequest.body });
 var $response = typeof $loonResponse === "object" && $loonResponse ? Object.assign({}, $loonResponse, { bodyBytes: $loonResponse.body }) : undefined;
-// 临时诊断日志(排查开屏),确认后删除
-var $txB = $loonRequest.body, $txS = $response ? "resp" : "req";
-var $txBody = $response ? $response.bodyBytes : $txB;
-console.log("[txdiag] " + $txS + " " + $loonRequest.url + " type=" + Object.prototype.toString.call($txBody) + " len=" + ($txBody && ($txBody.length || $txBody.byteLength)) + " head=" + ($txBody && $txBody.length ? Array.prototype.slice.call($txBody, 0, 12).map(function (x) { return (x < 16 ? "0" : "") + x.toString(16); }).join("") : "") + " func=" + ($txBody && $txBody.length ? (String.fromCharCode.apply(null, Array.prototype.slice.call($txBody, 0, 400)).match(/\/trpc\.[\w.]+\/\w+/) || [""])[0] : ""));
 var $done = function (r) {
-  console.log("[txdiag] " + $txS + " modified=" + !!(r && (r.bodyBytes || r.body)));
   $loonDone(r && r.bodyBytes ? { body: new Uint8Array(r.bodyBytes) } : r);
 };
 (() => {
@@ -459,6 +455,43 @@ var $done = function (r) {
     put32(out, 4, out.length);
     return gz ? gzip(out) : out;
   }
+  const ID_KEYS = ["data_identifier", "dataIdentifier", "cache_identifier", "cacheIdentifier", "cache_id", "cacheId", "etag", "eTag"];
+  const CORE_FUNC = /(login|logout|pay|order|playinfo|getvideoinfo|videourl|drm|license|checktime|iaptype)/i;
+  function flipByte(out, p) {
+    const c = out[p];
+    if (c >= 0x30 && c <= 0x39) out[p] = c === 0x39 ? 0x30 : c + 1;
+    else if (c >= 0x61 && c <= 0x7a) out[p] = c === 0x7a ? 0x61 : c + 1;
+    else if (c >= 0x41 && c <= 0x5a) out[p] = c === 0x5a ? 0x41 : c + 1;
+    else out[p] = c ^ 1;
+  }
+  function bustWalk(b, out, s, e, depth) {
+    if (depth > 14 || e - s < 2) return 0;
+    const fs = parse(b, s, e);
+    if (!fs || !fs.length) return 0;
+    let n = 0;
+    const k1 = fs.find(x => x.f === 1 && x.w === 2), v2 = fs.find(x => x.f === 2 && x.w === 2);
+    if (k1 && v2 && v2.e > v2.vs && v2.e - v2.vs <= 512) {
+      const key = ascii(b, k1.vs, k1.e);
+      if (key && ID_KEYS.indexOf(key) >= 0) { flipByte(out, v2.e - 1); return 1; }
+    }
+    for (const x of fs) if (x.w === 2 && x.e - x.vs >= 2) n += bustWalk(b, out, x.vs, x.e, depth + 1);
+    return n;
+  }
+  function bustJson(b, out, s, e) {
+    let n = 0;
+    for (const key of ID_KEYS) {
+      const nb = utf8('"' + key + '"');
+      for (let p = s; (p = find(b, nb, p, e)) >= 0; p += nb.length) {
+        let q = p + nb.length;
+        while (q < e && (b[q] === 0x20 || b[q] === 0x3a)) q++;
+        if (b[q] !== 0x22) continue;
+        let r = q + 1;
+        while (r < e && b[r] !== 0x22 && r - q <= 512) r++;
+        if (r < e && b[r] === 0x22 && r > q + 1) { flipByte(out, r - 1); n++; }
+      }
+    }
+    return n;
+  }
   function onTrpcRequest(raw) {
     let u8 = raw, gz = false;
     if (u8[0] === 0x1f && u8[1] === 0x8b) { u8 = gunzip(u8); gz = true; }
@@ -466,9 +499,16 @@ var $done = function (r) {
     if (!fr) return null;
     const hd = parse(u8, fr.hs, fr.he), fn = hd && hd.find(x => x.f === 7 && x.w === 2);
     const func = fn ? ascii(u8, fn.vs, fn.e) : null;
-    if (!func || BLOCK_FUNCS.indexOf(func) < 0) return null;
-    const nb = utf8(func.slice(func.lastIndexOf("/") + 1)), out = u8.slice();
-    for (let p = fr.hs; (p = find(out, nb, p, fr.he)) >= 0; p += nb.length) out[p] = out[p] === 0x58 ? 0x59 : 0x58;
+    if (!func) return null;
+    if (BLOCK_FUNCS.indexOf(func) >= 0) {
+      const nb = utf8(func.slice(func.lastIndexOf("/") + 1)), out = u8.slice();
+      for (let p = fr.hs; (p = find(out, nb, p, fr.he)) >= 0; p += nb.length) out[p] = out[p] === 0x58 ? 0x59 : 0x58;
+      return gz ? gzip(out) : out;
+    }
+    if (CORE_FUNC.test(func)) return null;
+    const out = u8.slice();
+    const n = bustWalk(u8, out, fr.he, u8.length, 0) + bustJson(u8, out, fr.he, u8.length);
+    if (!n) return null;
     return gz ? gzip(out) : out;
   }
 
@@ -720,7 +760,7 @@ var $done = function (r) {
     const isResp = typeof $response !== "undefined" && $response !== null;
     try {
       if (!isResp) {
-        const b = host === "i.video.qq.com" ? toU8($request.bodyBytes) : null;
+        const b = (host === "i.video.qq.com" || host === "api6.poll.video.qq.com") ? toU8($request.bodyBytes) : null;
         const r = b && b.length ? onTrpcRequest(b) : null;
         $done(r ? { bodyBytes: toBuf(r) } : {});
         return;
@@ -734,7 +774,7 @@ var $done = function (r) {
       const b = toU8($response.bodyBytes);
       let r = null;
       if (b && b.length) {
-        if (host === "i.video.qq.com") r = onTrpcResponse(b);
+        if (host === "i.video.qq.com" || host === "api6.poll.video.qq.com") r = onTrpcResponse(b);
         else if (host === "iacc.qq.com") r = onJce(b);
         else if (host === "config.ab.qq.com" && url.split("?")[0].endsWith("/tab/GetTabRemoteConfig")) r = onAbConfig(b);
       }
