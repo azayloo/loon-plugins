@@ -1,4 +1,4 @@
-// txclean-v20261216-cachebust 二次冷启动修复:全部data_identifier置零击穿(旧版只改第一处且改成时间戳,个人中心那条没改/服务端判无变化走本地缓存)+merge版全部功能
+// txclean-v20261216-optitles2 我的页运营列换标题补清(我的金币/我的游戏/草场地订单/我的资产/免流量领会员/领权益送会员/帮助反馈及同类变体;资产四格靠精确副标题保留,我的资产行整行删)+cachebust版全部功能
 // Loon 兼容层 + 原样拼接 ZenmoFeiShi/Qx Txvideoad.js(QX 专用)
 // 映射:bodyBytes ↔ binary_body_mode 下的 Uint8Array body
 (function ($loonRequest, $loonResponse, $loonDone) {
@@ -19,8 +19,18 @@ var $done = function (r) {
   const AD_ANY = ["AdResponseInfo", "InnerAdPromotionEventList", "InnerAdCommonPromotionEventActivityList", "LoadingConfig", "PreloadResourceInfo", "AdFeedInfo"];
   const DROP_MODULES = ["user_center_more_function"];
   const FEED_MODULE_TAGS = ["waterfall_feeds_module_mergeid"];
-  const OP_TITLES = ["金币中心", "游戏福利", "GOODS商城", "免费领绿钻", "免费领会员", "摸鱼免费玩", "个性装扮", "体育VIP", "JUMP卡上新", "优惠宽带送VIP", "更多"];
-  const KEEP_TITLES = ["观看历史", "预约/加追", "订单资产", "专属客服", "视频VIP"];
+  // 运营标题:含 2026-12-16 14:42 实机换名的一批(我的金币/我的游戏/草场地订单/我的资产/
+  // 免流量领会员/领权益送会员/帮助反馈)及同类变体。只写完整短语,不写资产/订单/积分/钻石/
+  // 会员等裸词——保留四格(下载/预约收藏/资产/设备)的标题与副标题含这些字,裸词会误伤四格。
+  const OP_TITLES = ["金币中心", "游戏福利", "GOODS商城", "免费领绿钻", "免费领会员", "摸鱼免费玩", "个性装扮", "体育VIP", "JUMP卡上新", "优惠宽带送VIP", "更多",
+    "我的金币", "我的游戏", "草场地订单", "草场地", "我的资产", "免流量领会员", "领权益送会员", "帮助反馈", "帮助与反馈",
+    "我的钱包", "福利中心", "任务中心", "活动中心", "游戏中心", "积分商城", "金币商城", "我的权益", "权益中心",
+    "领金币", "赚金币", "领绿钻", "我的装扮", "装扮商城", "会员购", "领权益"];
+  // 保留标记:观看历史卡+四格的精确标题/副标题。四格副标题(查看全部/查看收藏更新/
+  // 订单/积分/钻石/查看登录设备)只出现在四格,运营行不含,用来精确护住四格不被运营判定误伤;
+  // 不写裸的资产/下载/设备,免得护住含这些字的运营行(如我的资产)。
+  const KEEP_TITLES = ["观看历史", "预约/加追", "预约/收藏", "订单资产", "专属客服", "视频VIP",
+    "查看全部", "查看收藏更新", "订单/积分/钻石", "查看登录设备", "查看收藏内容", "查看积分/钻石"];
   let IN_PC = false;
   const AD_MODULE_IDS = ["outerPaster"];
   const POPUP_RE = /(popup|dialog|pendant|float_window|floatwindow|splash|highlight_popup|kandian)/i;
