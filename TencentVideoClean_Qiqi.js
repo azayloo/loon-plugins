@@ -1,4 +1,4 @@
-// txclean-v20261216-merge 合并版:opblock我的页运营/顶部广告清 + popup三弹窗屏蔽(撤过宽删除,个人中心缓存击穿放宽)
+// txclean-v20261216-cachebust 二次冷启动修复:全部data_identifier置零击穿(旧版只改第一处且改成时间戳,个人中心那条没改/服务端判无变化走本地缓存)+merge版全部功能
 // Loon 兼容层 + 原样拼接 ZenmoFeiShi/Qx Txvideoad.js(QX 专用)
 // 映射:bodyBytes ↔ binary_body_mode 下的 Uint8Array body
 (function ($loonRequest, $loonResponse, $loonDone) {
@@ -455,7 +455,9 @@ var $done = function (r) {
   }
   function jsonFieldClean(b, x) {
     if (x.e - x.vs < 20 || x.e - x.vs > 2000000) return null;
-    const c = b[x.vs];
+    let vs = x.vs;
+    while (vs < x.e && (b[vs] === 0x20 || b[vs] === 0x09 || b[vs] === 0x0a || b[vs] === 0x0d)) vs++;
+    const c = b[vs];
     if (c !== 0x7b && c !== 0x5b) return null;
     if (!IN_PC && !has("popup", x.vs, x.e) && !has("Popup", x.vs, x.e) && !has("dialog", x.vs, x.e) && !has("pendant", x.vs, x.e) && !has("float_window", x.vs, x.e) && !has("看点", x.vs, x.e)) return null;
     if (IN_PC && !OP_TITLES.some(t => has(t, x.vs, x.e)) && !has("user_center_more_function", x.vs, x.e) && !has("pb.AdFeed", x.vs, x.e) && !has("popup", x.vs, x.e)) return null;
@@ -504,7 +506,7 @@ var $done = function (r) {
         return rebuild(b, s, e, top, edits);
       }
     }
-    IN_PC = find(b, PC_PAGE, s, e) >= 0 || find(b, utf8("personal_center"), s, e) >= 0 || find(b, utf8("user_center"), s, e) >= 0 || OP_TITLES.filter(t => has(t, s, e)).length >= 3;
+    IN_PC = find(b, PC_PAGE, s, e) >= 0 || find(b, utf8("personal_center"), s, e) >= 0 || find(b, utf8("user_center"), s, e) >= 0 || find(b, utf8("user_center_more_function"), s, e) >= 0 || OP_TITLES.filter(t => has(t, s, e)).length >= 3;
     if (find(b, PC_PAGE, s, e) >= 0) {
       const f5 = top.find(x => x.f === 5 && x.w === 2 && find(b, PC_PAGE, x.vs, x.e) >= 0);
       if (f5) {
@@ -529,7 +531,16 @@ var $done = function (r) {
     let u8 = raw, gz = false;
     if (u8[0] === 0x1f && u8[1] === 0x8b) { u8 = gunzip(u8); gz = true; }
     const fr = trpcFrame(u8);
-    if (!fr) return null;
+    if (!fr) {
+      // 轮询等旁路通道可能下发非 trpc 帧的个人中心页并被 App 缓存,二次冷启动直接渲染;
+      // 含个人中心标记+多运营标题时按裸 protobuf 兜底清理,解析不通原样放行。
+      if (find(u8, utf8("personal_center"), 0, u8.length) < 0 && find(u8, utf8("user_center_more_function"), 0, u8.length) < 0) return null;
+      indexMarkers(u8, 0, u8.length);
+      if (OP_TITLES.filter(t => has(t, 0, u8.length)).length < 3) return null;
+      const body = transform(u8, 0, u8.length);
+      if (!body) return null;
+      return gz ? gzip(body) : body;
+    }
     indexMarkers(u8, fr.he, u8.length);
     const body = transform(u8, fr.he, u8.length);
     if (!body) return null;
@@ -544,22 +555,35 @@ var $done = function (r) {
     if (!fr) return null;
     const hd = parse(u8, fr.hs, fr.he), fn = hd && hd.find(x => x.f === 7 && x.w === 2);
     const func = fn ? ascii(u8, fn.vs, fn.e) : null;
-    if (func && /\/getNaviPage$/.test(func)) {
-      const key = utf8("data_identifier"), kp = find(u8, key, fr.he, u8.length);
-      if (kp >= 0) {
-        const out = u8.slice();
-        let p = kp + key.length;
-        while (p < out.length && (out[p] < 48 || out[p] > 57)) p++;
-        const st = p;
-        while (p < out.length && out[p] >= 48 && out[p] <= 57) p++;
-        if (p > st) {
-          const id = utf8(("0000000000000000000" + Date.now()).slice(-(p - st)));
-          if (id.length === p - st) {
-            out.set(id, st);
-            return gz ? gzip(out) : out;
+    // 缓存击穿:旧版只改第一处 data_identifier 且改成当前时间戳——请求里每页一条标识,
+    // 第一处多半是底栏页,个人中心那条原样上送,服务端判"无变化"回小包,App 渲染本地缓存页
+    // (首次登录无缓存故干净,杀后台二次冷启动运营列回来)。现全部标识同长度置零:
+    // 版本号归零服务端必须回全量页,响应再经脚本清理;时间戳可能>=服务端版本同样判无变化,不用。
+    const isNavi = func && /getNaviPage/i.test(func);
+    const hasPcId = find(u8, utf8("personal_center"), fr.he, u8.length) >= 0 && find(u8, utf8("data_identifier"), fr.he, u8.length) >= 0;
+    if (isNavi || hasPcId) {
+      const out = u8.slice();
+      let changed = 0;
+      const isAlnum = c => (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c === 95 || c === 45;
+      for (const kname of ["data_identifier", "dataIdentifier", "cache_identifier", "cacheIdentifier"]) {
+        const key = utf8(kname);
+        for (let kp = fr.he; (kp = find(out, key, kp, out.length)) >= 0; kp += key.length) {
+          let p = kp + key.length;
+          if (kp > 0 && out[kp - 1] === 0x22) {
+            // JSON 形:"data_identifier":"123" 或 "data_identifier":123
+            const limit = Math.min(out.length, p + 8);
+            while (p < limit && (out[p] === 0x22 || out[p] === 0x3a || out[p] === 0x20)) p++;
+            if (p >= limit || !isAlnum(out[p])) continue;
+            while (p < out.length && isAlnum(out[p])) { if (out[p] !== 48) { out[p] = 48; changed++; } p++; }
+          } else if (p + 1 < out.length && out[p] === 0x12) {
+            // protobuf map 形:field1=key,field2=value(tag 0x12+varint长度+值)
+            const l = rv(out, p + 1, out.length);
+            if (l <= 0 || l > 128 || VP + l > out.length) continue;
+            for (let i = VP; i < VP + l; i++) if (isAlnum(out[i]) && out[i] !== 48) { out[i] = 48; changed++; }
           }
         }
       }
+      if (changed) return gz ? gzip(out) : out;
     }
     // 首页弹窗/看点/回前台开屏:弹窗类 trpc 函数整类拦截(改名使服务端报错,App 无弹窗兜底)
     const BLOCK_RE = /(splash|popup|dialog|pendant|touchpoint|float_window|kandian|highlight.*(?:popup|point)|getHomeGrowPopup|PromotionHub)/i;
