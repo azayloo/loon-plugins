@@ -1,4 +1,4 @@
-// txclean-v20261216-loginpc 我的页广告清理
+// txclean-v20261216-opblock 我的页运营模块彻底屏蔽(JSON串深清+个人中心缓存击穿+上游同步)
 // Loon 兼容层 + 原样拼接 ZenmoFeiShi/Qx Txvideoad.js(QX 专用)
 // 映射:bodyBytes ↔ binary_body_mode 下的 Uint8Array body
 (function ($loonRequest, $loonResponse, $loonDone) {
@@ -18,7 +18,8 @@ var $done = function (r) {
   const TAB_CUT_WHITELIST = "0;2;4";
   const AD_ANY = ["AdResponseInfo", "InnerAdPromotionEventList", "InnerAdCommonPromotionEventActivityList", "LoadingConfig", "PreloadResourceInfo", "AdFeedInfo"];
   const DROP_MODULES = ["user_center_more_function"];
-  const OP_TITLES = ["金币中心", "游戏福利", "GOODS商城", "免费领绿钻", "免费领会员", "摸鱼免费玩", "个性装扮"];
+  const FEED_MODULE_TAGS = ["waterfall_feeds_module_mergeid"];
+  const OP_TITLES = ["金币中心", "游戏福利", "GOODS商城", "免费领绿钻", "免费领会员", "摸鱼免费玩", "个性装扮", "更多"];
   const KEEP_TITLES = ["观看历史", "预约/加追", "订单资产", "专属客服", "视频VIP"];
   let IN_PC = false;
   const AD_MODULE_IDS = ["outerPaster"];
@@ -44,6 +45,8 @@ var $done = function (r) {
   const JCE_TEEN_CONFIG = 89738;
   const JCE_PLAY_TIPS = 126577;
   const JCE_ROLL_ADS = [129278, 130273];
+  const JCE_PAUSE_AD = 129196;
+  const JCE_SPLASH = 129279;
   const DROP = {};
 
   function utf8(s) {
@@ -333,16 +336,21 @@ var $done = function (r) {
     for (const x of recs) if (x.f === f && x.w === 2) { const k = parse(b, x.vs, x.e); if (k) r.push(k); }
     return r;
   }
-  function adAtPath(b, kids) {
+  function blocksAt(b, kids) {
     let level = [kids];
     for (const f of [2, 5, 1]) {
       const next = [];
       for (const k of level) for (const c of kidsOf(b, k, f)) next.push(c);
       level = next;
-      if (!level.length) return false;
+      if (!level.length) break;
     }
-    for (const k of level) for (const x of k) if (x.f === 4 && x.w === 2 && anyName(b, x.vs, x.e) === "AdFeedInfo") return true;
-    return false;
+    return level;
+  }
+  function adBlock(b, k) { return k.some(x => x.f === 4 && x.w === 2 && anyName(b, x.vs, x.e) === "AdFeedInfo"); }
+  function adAtPath(b, kids) { return blocksAt(b, kids).some(k => adBlock(b, k)); }
+  function adOnlyAtPath(b, kids) {
+    const l = blocksAt(b, kids);
+    return l.length > 0 && l.every(k => adBlock(b, k));
   }
   function wrapsAny(b, k) {
     if (anyName(b, k.vs, k.e)) return true;
@@ -367,6 +375,8 @@ var $done = function (r) {
       const t2 = ascii(b, f2.vs, f2.e), id2 = ascii(b, f1.vs, f1.e);
       if ((t2 && DROP_MODULES.some(m => t2.indexOf(m) >= 0)) || (id2 && DROP_MODULES.some(m => id2.indexOf(m) >= 0))) return true;
     }
+    const f6 = kids.find(k => k.f === 6 && k.w === 2);
+    if (f6 && FEED_MODULE_TAGS.indexOf(ascii(b, f6.vs, f6.e)) >= 0 && has("AdFeedInfo", x.vs, x.e) && adOnlyAtPath(b, kids)) return true;
     if (IN_PC) {
       const hasKeep = KEEP_TITLES.some(t => find(b, utf8(t), x.vs, x.e) >= 0);
       if (!hasKeep && has("pb.AdFeed", x.vs, x.e)) return true;
@@ -410,6 +420,47 @@ var $done = function (r) {
     const nv = rebuild(b, v.vs, v.e, vf, edits);
     return lenField(x.f, concat([b.subarray(x.vs, v.s), lenField(2, nv), b.subarray(v.e, x.e)]));
   }
+
+  function jsonCleanVal(v) {
+    if (Array.isArray(v)) {
+      let changed = false;
+      const out = [];
+      for (const it of v) {
+        const str = JSON.stringify(it) || "";
+        const hasOp = OP_TITLES.some(t => str.indexOf(t) >= 0) || str.indexOf("user_center_more_function") >= 0 || str.indexOf("pb.AdFeed") >= 0;
+        const hasKeep = KEEP_TITLES.some(t => str.indexOf(t) >= 0);
+        if (hasOp && !hasKeep && str.length < 20000) { changed = true; continue; }
+        const r = jsonCleanVal(it);
+        if (r.changed) changed = true;
+        out.push(r.v);
+      }
+      return { v: out, changed: changed };
+    }
+    if (v && typeof v === "object") {
+      let changed = false;
+      const out = {};
+      for (const k of Object.keys(v)) {
+        const r = jsonCleanVal(v[k]);
+        if (r.changed) changed = true;
+        out[k] = r.v;
+      }
+      return { v: out, changed: changed };
+    }
+    return { v: v, changed: false };
+  }
+  function jsonFieldClean(b, x) {
+    if (!IN_PC || x.e - x.vs < 20 || x.e - x.vs > 2000000) return null;
+    const c = b[x.vs];
+    if (c !== 0x7b && c !== 0x5b) return null;
+    if (!OP_TITLES.some(t => has(t, x.vs, x.e)) && !has("user_center_more_function", x.vs, x.e)) return null;
+    const js = text(b, x.vs, x.e);
+    if (!js) return null;
+    let o;
+    try { o = JSON.parse(js); } catch (e) { return null; }
+    const r = jsonCleanVal(o);
+    if (!r.changed) return null;
+    return lenField(x.f, utf8(JSON.stringify(r.v)));
+  }
   function clean(b, s, e, depth) {
     if (depth > 48 || !has(null, s, e)) return null;
     const fs = parse(b, s, e);
@@ -417,6 +468,8 @@ var $done = function (r) {
     const edits = new Map();
     for (const x of fs) {
       if (x.w !== 2 || x.e - x.vs < 2 || !has(null, x.vs, x.e)) continue;
+      const jf = jsonFieldClean(b, x);
+      if (jf) { edits.set(x, jf); continue; }
       const kids = parse(b, x.vs, x.e);
       if (!kids || !kids.length) continue;
       if (isAdElement(b, x, kids)) { edits.set(x, DROP); continue; }
@@ -485,6 +538,23 @@ var $done = function (r) {
     if (!fr) return null;
     const hd = parse(u8, fr.hs, fr.he), fn = hd && hd.find(x => x.f === 7 && x.w === 2);
     const func = fn ? ascii(u8, fn.vs, fn.e) : null;
+    if (func && /\/getNaviPage$/.test(func) && find(u8, utf8("page_id"), fr.he, u8.length) >= 0 && (find(u8, utf8("bottom"), fr.he, u8.length) >= 0 || find(u8, utf8("personal_center"), fr.he, u8.length) >= 0 || find(u8, utf8("user_center"), fr.he, u8.length) >= 0)) {
+      const key = utf8("data_identifier"), kp = find(u8, key, fr.he, u8.length);
+      if (kp >= 0) {
+        const out = u8.slice();
+        let p = kp + key.length;
+        while (p < out.length && (out[p] < 48 || out[p] > 57)) p++;
+        const st = p;
+        while (p < out.length && out[p] >= 48 && out[p] <= 57) p++;
+        if (p > st) {
+          const id = utf8(("0000000000000000000" + Date.now()).slice(-(p - st)));
+          if (id.length === p - st) {
+            out.set(id, st);
+            return gz ? gzip(out) : out;
+          }
+        }
+      }
+    }
     if (!func || BLOCK_FUNCS.indexOf(func) < 0) return null;
     const nb = utf8(func.slice(func.lastIndexOf("/") + 1)), out = u8.slice();
     for (let p = fr.hs; (p = find(out, nb, p, fr.he)) >= 0; p += nb.length) out[p] = out[p] === 0x58 ? 0x59 : 0x58;
@@ -633,11 +703,36 @@ var $done = function (r) {
     edits.set(l, concat([new Uint8Array(jHeadEnc(2, 9)), jIntEnc(0, 0)]));
     return jRebuild(b, s, e, fs, edits);
   }
+  function fixPauseAd(b, s, e) {
+    const fs = jFields(b, s, e), w = fs.find(x => x.tag === 1 && x.t === 10);
+    if (!w || b[w.e - 1] !== 0x0b) return null;
+    const ws = jFields(b, w.vs, w.e - 1), l = ws.find(x => x.tag === 1 && x.t === 13);
+    if (!l) return null;
+    jHead(b, l.vs);
+    const n = jInt(b, VP), ds = VP;
+    if (ds + n !== l.e) return null;
+    const inner = jFields(b, ds, l.e), list = inner.find(x => x.tag === 0 && x.t === 9);
+    if (!list || jInt(b, list.vs) <= 0 || find(b, utf8("livemsg"), list.vs, list.e) < 0) return null;
+    const le = new Map();
+    le.set(l, jSimpleList(1, concat([new Uint8Array(jHeadEnc(0, 9)), jIntEnc(0, 0)])));
+    const nw = concat([b.subarray(w.s, w.vs), jRebuild(b, w.vs, w.e - 1, ws, le), new Uint8Array([0x0b])]);
+    const edits = new Map();
+    edits.set(w, nw);
+    return jRebuild(b, s, e, fs, edits);
+  }
+  function fixSplash(b, s, e) {
+    if (find(b, utf8("ad_splash"), s, e) < 0 && find(b, utf8("SpaServerData"), s, e) < 0) return null;
+    const fs = jFields(b, s, e), edits = new Map();
+    for (const x of fs) {
+      if ((x.tag === 2 || x.tag === 3 || x.tag === 4) && x.t === 9 && jInt(b, x.vs) > 0) edits.set(x, concat([new Uint8Array(jHeadEnc(x.tag, 9)), jIntEnc(0, 0)]));
+    }
+    return edits.size ? jRebuild(b, s, e, fs, edits) : null;
+  }
   function onJce(raw) {
     const b = raw, n = b.length;
     if (n < 100 || b[0] !== 0x13 || u32(b, 1) !== n || b[n - 1] !== 0x03) return null;
     const cmd = (b[8] << 16) | (b[9] << 8) | b[10];
-    const fix = cmd === JCE_TEEN_CONFIG ? fixTeenConfig : cmd === JCE_PLAY_TIPS ? fixPlayTips : JCE_ROLL_ADS.indexOf(cmd) >= 0 ? fixRollAds : null;
+    const fix = cmd === JCE_TEEN_CONFIG ? fixTeenConfig : cmd === JCE_PLAY_TIPS ? fixPlayTips : JCE_ROLL_ADS.indexOf(cmd) >= 0 ? fixRollAds : cmd === JCE_PAUSE_AD ? fixPauseAd : cmd === JCE_SPLASH ? fixSplash : null;
     if (!fix) return null;
     const gz = find(b, new Uint8Array([0x1f, 0x8b, 0x08]), 60, Math.min(n, 140));
     if (gz < 4) return null;
