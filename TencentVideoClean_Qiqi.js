@@ -1,4 +1,6 @@
-// txclean-v20261216-optitles3 我的页运营列换标题补清(我的金币到更多整列全清及同类变体;帮助反馈/帮助与反馈保留,资产四格靠精确副标题保留,我的资产行整行删)+cachebust版全部功能
+// txclean-v20261216-cachebust2 optitles3实机整列仍在(未登录态):标题名单已全,漏在缓存击穿触发面——
+// 击穿扩到任意含identifier/etag的标识(JSON转义形/protobuf map字符串与varint值都认)、任意i.video/poll请求;
+// 响应解析失败兜底删运营元素;poll非trpc帧判定放宽。我的金币到更多整列清,帮助反馈保留+此前全部功能
 // Loon 兼容层 + 原样拼接 ZenmoFeiShi/Qx Txvideoad.js(QX 专用)
 // 映射:bodyBytes ↔ binary_body_mode 下的 Uint8Array body
 (function ($loonRequest, $loonResponse, $loonDone) {
@@ -490,7 +492,12 @@ var $done = function (r) {
       const jf = jsonFieldClean(b, x);
       if (jf) { edits.set(x, jf); continue; }
       const kids = parse(b, x.vs, x.e);
-      if (!kids || !kids.length) continue;
+      if (!kids || !kids.length) {
+        // 解析不通的元素此前整棵跳过:未登录态运营行若含group等非常规wire type就漏删。
+        // 个人中心内含运营标题且不含保留标题的元素直接删(整列打包成一个元素也命中)。
+        if (IN_PC && x.e - x.vs < 200000 && OP_TITLES.some(t => has(t, x.vs, x.e)) && !KEEP_TITLES.some(t => find(b, utf8(t), x.vs, x.e) >= 0)) edits.set(x, DROP);
+        continue;
+      }
       if (isAdElement(b, x, kids)) { edits.set(x, DROP); continue; }
       if (has("GetTabListRsp", x.vs, x.e)) {
         const t = tabFix(b, x);
@@ -545,8 +552,9 @@ var $done = function (r) {
     if (!fr) {
       // 轮询等旁路通道可能下发非 trpc 帧的个人中心页并被 App 缓存,二次冷启动直接渲染;
       // 含个人中心标记+多运营标题时按裸 protobuf 兜底清理,解析不通原样放行。
-      if (find(u8, utf8("personal_center"), 0, u8.length) < 0 && find(u8, utf8("user_center_more_function"), 0, u8.length) < 0) return null;
       indexMarkers(u8, 0, u8.length);
+      const pcMark = find(u8, utf8("personal_center"), 0, u8.length) >= 0 || find(u8, utf8("user_center_more_function"), 0, u8.length) >= 0 || (find(u8, utf8("观看历史"), 0, u8.length) >= 0 && find(u8, utf8("帮助反馈"), 0, u8.length) >= 0);
+      if (!pcMark) return null;
       if (OP_TITLES.filter(t => has(t, 0, u8.length)).length < 3) return null;
       const body = transform(u8, 0, u8.length);
       if (!body) return null;
@@ -570,27 +578,38 @@ var $done = function (r) {
     // 第一处多半是底栏页,个人中心那条原样上送,服务端判"无变化"回小包,App 渲染本地缓存页
     // (首次登录无缓存故干净,杀后台二次冷启动运营列回来)。现全部标识同长度置零:
     // 版本号归零服务端必须回全量页,响应再经脚本清理;时间戳可能>=服务端版本同样判无变化,不用。
-    const isNavi = func && /getNaviPage/i.test(func);
-    const hasPcId = find(u8, utf8("personal_center"), fr.he, u8.length) >= 0 && find(u8, utf8("data_identifier"), fr.he, u8.length) >= 0;
-    if (isNavi || hasPcId) {
+    // optitles3实机整列仍在:标题名单已全,若请求发了且击穿触发,全量页必被清。
+    // 故漏点在击穿触发面:函数名可能不是getNaviPage、标识键名/值形可能不止此前四种。
+    // 现任意i.video/poll trpc请求里含identifier/etag的标识全部同长度置零,不再限函数名;
+    // 只置零标识值,不动page_id/函数名/其他字段,最坏服务端回全量,无功能风险。
+    {
       const out = u8.slice();
       let changed = 0;
       const isAlnum = c => (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c === 95 || c === 45;
-      for (const kname of ["data_identifier", "dataIdentifier", "cache_identifier", "cacheIdentifier"]) {
+      for (const kname of ["identifier", "Identifier", "etag", "ETag", "cache_id", "cacheId"]) {
         const key = utf8(kname);
         for (let kp = fr.he; (kp = find(out, key, kp, out.length)) >= 0; kp += key.length) {
           let p = kp + key.length;
-          if (kp > 0 && out[kp - 1] === 0x22) {
-            // JSON 形:"data_identifier":"123" 或 "data_identifier":123
-            const limit = Math.min(out.length, p + 8);
-            while (p < limit && (out[p] === 0x22 || out[p] === 0x3a || out[p] === 0x20)) p++;
+          // 键名后缀只许字母数字下划线/引号/冒号/反斜杠,防误伤含identifier的普通文本后跟长串
+          if (p < out.length && !isAlnum(out[p]) && out[p] !== 0x22 && out[p] !== 0x3a && out[p] !== 0x5c && out[p] !== 0x12 && out[p] !== 0x10) continue;
+          while (p < out.length && isAlnum(out[p])) p++; // 吃掉键名剩余部分(如data_identifier的尾巴已含在内,Identifier后缀)
+          if (p > kp && out[p - 1] === 0x22) p--;
+          if (p < out.length && (out[p] === 0x22 || out[p] === 0x3a || out[p] === 0x5c || out[p] === 0x20)) {
+            // JSON形(含转义):"data_identifier":"123" / \"data_identifier\":\"123\" / :123
+            const limit = Math.min(out.length, p + 10);
+            while (p < limit && (out[p] === 0x22 || out[p] === 0x3a || out[p] === 0x20 || out[p] === 0x5c)) p++;
             if (p >= limit || !isAlnum(out[p])) continue;
-            while (p < out.length && isAlnum(out[p])) { if (out[p] !== 48) { out[p] = 48; changed++; } p++; }
+            let n = 0;
+            while (p < out.length && isAlnum(out[p]) && n < 128) { if (out[p] !== 48) { out[p] = 48; changed++; } p++; n++; }
           } else if (p + 1 < out.length && out[p] === 0x12) {
-            // protobuf map 形:field1=key,field2=value(tag 0x12+varint长度+值)
+            // protobuf map形:field1=key,field2=字符串value(tag 0x12+varint长度+值)
             const l = rv(out, p + 1, out.length);
             if (l <= 0 || l > 128 || VP + l > out.length) continue;
             for (let i = VP; i < VP + l; i++) if (isAlnum(out[i]) && out[i] !== 48) { out[i] = 48; changed++; }
+          } else if (p + 1 < out.length && out[p] === 0x10) {
+            // protobuf map形:field2=varint value(tag 0x10+varint),同长度改写为0(非规范编码,解析器接受)
+            let q = p + 1, cnt = 0;
+            while (q < out.length && cnt < 10) { const c = out[q]; if (c !== 0x80 && c !== 0x00) changed++; out[q] = (c & 0x80) ? 0x80 : 0x00; q++; cnt++; if (!(c & 0x80)) break; }
           }
         }
       }
@@ -878,7 +897,7 @@ var $done = function (r) {
     const isResp = typeof $response !== "undefined" && $response !== null;
     try {
       if (!isResp) {
-        const b = host === "i.video.qq.com" ? toU8($request.bodyBytes) : null;
+        const b = (host === "i.video.qq.com" || host === "api6.poll.video.qq.com") ? toU8($request.bodyBytes) : null;
         const r = b && b.length ? onTrpcRequest(b) : null;
         $done(r ? { bodyBytes: toBuf(r) } : {});
         return;
