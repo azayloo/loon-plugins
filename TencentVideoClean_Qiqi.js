@@ -1,4 +1,4 @@
-// txclean-v20261216-popup 首页弹窗+回前台开屏+看点弹窗屏蔽(弹窗模块/JSON深清+弹窗类函数拦截+开屏列表清空)
+// txclean-v20261216-merge 合并版:opblock我的页运营/顶部广告清 + popup三弹窗屏蔽(撤过宽删除,个人中心缓存击穿放宽)
 // Loon 兼容层 + 原样拼接 ZenmoFeiShi/Qx Txvideoad.js(QX 专用)
 // 映射:bodyBytes ↔ binary_body_mode 下的 Uint8Array body
 (function ($loonRequest, $loonResponse, $loonDone) {
@@ -19,7 +19,7 @@ var $done = function (r) {
   const AD_ANY = ["AdResponseInfo", "InnerAdPromotionEventList", "InnerAdCommonPromotionEventActivityList", "LoadingConfig", "PreloadResourceInfo", "AdFeedInfo"];
   const DROP_MODULES = ["user_center_more_function"];
   const FEED_MODULE_TAGS = ["waterfall_feeds_module_mergeid"];
-  const OP_TITLES = ["金币中心", "游戏福利", "GOODS商城", "免费领绿钻", "免费领会员", "摸鱼免费玩", "个性装扮", "更多"];
+  const OP_TITLES = ["金币中心", "游戏福利", "GOODS商城", "免费领绿钻", "免费领会员", "摸鱼免费玩", "个性装扮", "体育VIP", "JUMP卡上新", "优惠宽带送VIP", "更多"];
   const KEEP_TITLES = ["观看历史", "预约/加追", "订单资产", "专属客服", "视频VIP"];
   let IN_PC = false;
   const AD_MODULE_IDS = ["outerPaster"];
@@ -347,7 +347,7 @@ var $done = function (r) {
     }
     return level;
   }
-  function adBlock(b, k) { return k.some(x => (x.f === 3 || x.f === 4) && x.w === 2 && AD_ANY.indexOf(anyName(b, x.vs, x.e)) >= 0); }
+  function adBlock(b, k) { return k.some(x => x.f === 4 && x.w === 2 && anyName(b, x.vs, x.e) === "AdFeedInfo"); }
   function adAtPath(b, kids) { return blocksAt(b, kids).some(k => adBlock(b, k)); }
   function adOnlyAtPath(b, kids) {
     const l = blocksAt(b, kids);
@@ -388,8 +388,6 @@ var $done = function (r) {
       if (!hasKeep && OP_TITLES.some(t => has(t, x.vs, x.e))) return true;
     }
     if ((!f1 || f1.e === f1.vs || AD_MODULE_IDS.indexOf(ascii(b, f1.vs, f1.e)) >= 0) && has("AdFeedInfo", x.vs, x.e) && adAtPath(b, kids)) return true;
-    if (adOnlyAtPath(b, kids)) return true;
-    if (x.f === 1 && adBlock(b, kids)) return true;
     return false;
   }
   function tabFix(b, x) {
@@ -460,7 +458,7 @@ var $done = function (r) {
     const c = b[x.vs];
     if (c !== 0x7b && c !== 0x5b) return null;
     if (!IN_PC && !has("popup", x.vs, x.e) && !has("Popup", x.vs, x.e) && !has("dialog", x.vs, x.e) && !has("pendant", x.vs, x.e) && !has("float_window", x.vs, x.e) && !has("看点", x.vs, x.e)) return null;
-    if (IN_PC && !OP_TITLES.some(t => has(t, x.vs, x.e)) && !has("user_center_more_function", x.vs, x.e) && !has("popup", x.vs, x.e)) return null;
+    if (IN_PC && !OP_TITLES.some(t => has(t, x.vs, x.e)) && !has("user_center_more_function", x.vs, x.e) && !has("pb.AdFeed", x.vs, x.e) && !has("popup", x.vs, x.e)) return null;
     const js = text(b, x.vs, x.e);
     if (!js) return null;
     let o;
@@ -506,7 +504,7 @@ var $done = function (r) {
         return rebuild(b, s, e, top, edits);
       }
     }
-    IN_PC = find(b, PC_PAGE, s, e) >= 0 || find(b, utf8("user_center"), s, e) >= 0 || OP_TITLES.filter(t => has(t, s, e)).length >= 3;
+    IN_PC = find(b, PC_PAGE, s, e) >= 0 || find(b, utf8("personal_center"), s, e) >= 0 || find(b, utf8("user_center"), s, e) >= 0 || OP_TITLES.filter(t => has(t, s, e)).length >= 3;
     if (find(b, PC_PAGE, s, e) >= 0) {
       const f5 = top.find(x => x.f === 5 && x.w === 2 && find(b, PC_PAGE, x.vs, x.e) >= 0);
       if (f5) {
@@ -546,7 +544,7 @@ var $done = function (r) {
     if (!fr) return null;
     const hd = parse(u8, fr.hs, fr.he), fn = hd && hd.find(x => x.f === 7 && x.w === 2);
     const func = fn ? ascii(u8, fn.vs, fn.e) : null;
-    if (func && /\/getNaviPage$/.test(func) && find(u8, utf8("page_id"), fr.he, u8.length) >= 0 && (find(u8, utf8("bottom"), fr.he, u8.length) >= 0 || find(u8, utf8("personal_center"), fr.he, u8.length) >= 0 || find(u8, utf8("user_center"), fr.he, u8.length) >= 0)) {
+    if (func && /\/getNaviPage$/.test(func)) {
       const key = utf8("data_identifier"), kp = find(u8, key, fr.he, u8.length);
       if (kp >= 0) {
         const out = u8.slice();
