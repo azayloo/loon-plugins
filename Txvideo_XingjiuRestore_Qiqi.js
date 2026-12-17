@@ -1,4 +1,4 @@
-// txrestore-v20261217-cachemerge-carouseldrop-logincl
+// txrestore-v20261217-cachemerge-carouseldrop-logincl-homefix
 // 腾讯视频净化 七七版: ZenmoFeiShi/Qx Txvideoad.js 原脚本 + Loon 兼容层 + tv23缓存标识清理/禁止缓存/开屏预加载清理
 // 原脚本为 QX 专用: 读 $request/$response.bodyBytes, $done({bodyBytes})
 // Loon binary_body_mode: body 为 Uint8Array, $done({body:Uint8Array}); 不映射则 bodyBytes 为 undefined, 脚本永远空转
@@ -18,7 +18,7 @@ var $done = function (r) {
   const TAB_DROP_TITLES = ["短剧", "好物"];
   const TAB_CUT_WHITELIST = "0;2;4";
   const AD_ANY = ["AdResponseInfo", "InnerAdPromotionEventList", "InnerAdCommonPromotionEventActivityList", "LoadingConfig", "PreloadResourceInfo", "AdFeedInfo"];
-  const DROP_MODULES = ["carousel_focus","inner_focus_carousel","focus_carousel","channel_mg_inner_focus_carousel","poster_focus","channel_focus","user_center_ad_middle"];
+  const DROP_MODULES = ["carousel_focus","inner_focus_carousel","focus_carousel","channel_mg_inner_focus_carousel","poster_focus","channel_focus","ad_focus","user_center_ad_middle"];
   const OP_TITLES = [];
   const KEEP_TITLES = ["帮助反馈","帮助与反馈","观看历史","下载","预约","加追","收藏","订单资产","设备","设置","专属客服"];
   const AD_MODULE_IDS = ["outerPaster"];
@@ -381,8 +381,8 @@ var $done = function (r) {
       if (t && AD_ANY.indexOf(t) >= 0) return true;
     }
     const f1 = kids.find(k => k.f === 1 && k.w === 2), f2 = kids.find(k => k.f === 2 && k.w === 2);
-    if (f1 && f2 && f2.e - f2.vs > 3 && f2.e - f2.vs < 64) {
-      const t = ascii(b, f2.vs, f2.e), id = ascii(b, f1.vs, f1.e);
+    if (f2 && f2.e - f2.vs > 3 && f2.e - f2.vs < 64) {
+      const t = ascii(b, f2.vs, f2.e), id = f1 ? ascii(b, f1.vs, f1.e) : null;
       if (t && DROP_MODULES.indexOf(t) >= 0) return true;
       if (t && id !== null && /^[a-z0-9_]+$/.test(t) && /(^ad_|_ad_|_ad$)/.test(t) && (id === "" || /\.\d+\.\d+$/.test(id))) return true;
     }
@@ -466,7 +466,11 @@ var $done = function (r) {
       if (f5) {
         const edits = new Map();
         for (const x of top) if (x.w === 2 && x !== f5 && find(b, AD_FEED, x.vs, x.e) >= 0) edits.set(x, DROP);
-        if (edits.size) return rebuild(b, s, e, top, edits);
+        if (edits.size) {
+          const nb = rebuild(b, s, e, top, edits);
+          if (nb) { indexMarkers(nb, 0, nb.length); const c = clean(nb, 0, nb.length, 0); return c || nb; }
+          return nb;
+        }
       }
     }
     return clean(b, s, e, 0);
