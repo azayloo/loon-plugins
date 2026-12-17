@@ -1,5 +1,5 @@
-#!name=腾讯视频净化·还原版
-#!desc=按ZenmoFeiShi Qx原版TxvideoAD还原的Loon版：去开屏/播放前广告、底栏多余tab、我的页顶部广告。脚本为原版自托管镜像。
+#!name=腾讯视频净化 七七版
+#!desc=去除开屏广告、视频播放前广告、底部多余 Tab 栏、我的页面美化、我的界面顶部广告
 #!author=Qiqi
 #!icon=https://cdn.jsdelivr.net/gh/MaYIHEI/pin@main/app/tenvideo.png
 #!loon_version = 3.5.1(983)
