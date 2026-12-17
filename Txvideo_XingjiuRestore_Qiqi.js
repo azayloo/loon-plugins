@@ -1,4 +1,4 @@
-// txrestore-v20261217-cachemerge-promocard-quictabconfig-carouseldrop-allchannels-pcclean
+// txrestore-v20261217-cachemerge-promocard-quictabconfig-carouseldrop-allchannels-pcclean-chanfix
 // 腾讯视频净化 七七版: ZenmoFeiShi/Qx Txvideoad.js 原脚本 + Loon 兼容层 + tv23缓存标识清理/禁止缓存/开屏预加载清理
 // 原脚本为 QX 专用: 读 $request/$response.bodyBytes, $done({bodyBytes})
 // Loon binary_body_mode: body 为 Uint8Array, $done({body:Uint8Array}); 不映射则 bodyBytes 为 undefined, 脚本永远空转
@@ -949,14 +949,14 @@ var $done = function (r) {
   function reqHeaders() {
     const h = Object.assign({}, $request.headers || {});
     let ch = false;
-    for (const k of Object.keys(h)) if (/^(if-none-match|if-modified-since|if-match|if-unmodified-since)$/i.test(k)) { delete h[k]; ch = true; }
+    for (const k of Object.keys(h)) if (/^(if-none-match|if-modified-since|if-match|if-unmodified-since|content-length)$/i.test(k)) { delete h[k]; ch = true; }
     if (h["Cache-Control"] !== "no-cache") { h["Cache-Control"] = "no-cache"; ch = true; }
     if (h["Pragma"] !== "no-cache") { h["Pragma"] = "no-cache"; ch = true; }
     return ch ? h : null;
   }
   function respHeaders() {
     const h = Object.assign({}, ($response && $response.headers) || {});
-    for (const k of Object.keys(h)) if (/^(etag|last-modified|age)$/i.test(k)) delete h[k];
+    for (const k of Object.keys(h)) if (/^(etag|last-modified|age|content-length)$/i.test(k)) delete h[k];
     h["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0";
     h["Pragma"] = "no-cache";
     h["Expires"] = "0";
