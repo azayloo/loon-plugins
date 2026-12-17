@@ -1,4 +1,4 @@
-// txrestore-v20261217-cachemerge-promocard-quictabconfig-carouseldrop-allchannels-pcclean-chanfix
+// txrestore-v20261217-cachemerge-carouseldrop
 // 腾讯视频净化 七七版: ZenmoFeiShi/Qx Txvideoad.js 原脚本 + Loon 兼容层 + tv23缓存标识清理/禁止缓存/开屏预加载清理
 // 原脚本为 QX 专用: 读 $request/$response.bodyBytes, $done({bodyBytes})
 // Loon binary_body_mode: body 为 Uint8Array, $done({body:Uint8Array}); 不映射则 bodyBytes 为 undefined, 脚本永远空转
@@ -18,13 +18,12 @@ var $done = function (r) {
   const TAB_DROP_TITLES = ["短剧", "好物"];
   const TAB_CUT_WHITELIST = "0;2;4";
   const AD_ANY = ["AdResponseInfo", "InnerAdPromotionEventList", "InnerAdCommonPromotionEventActivityList", "LoadingConfig", "PreloadResourceInfo", "AdFeedInfo"];
-  const DROP_MODULES = ["user_center_more_function", "user_center_ad_middle", "carousel_focus", "inner_focus_carousel", "focus_carousel", "channel_mg_inner_focus_carousel", "poster_focus", "channel_focus"];
-  const OP_TITLES = ["金币中心","游戏福利","GOODS商城","免费领绿钻","免费领会员","摸鱼免费玩","个性装扮","我的金币","我的游戏","草场地订单","我的资产","免流量领会员","领权益送会员","体育VIP","JUMP卡上新","优惠宽带","荣耀中心","爱玩有礼","福利中心","卡牌中心","草场地","小说频道","小卡商城","游戏中心","任务中心","会员福利","抽奖中心"];
+  const DROP_MODULES = ["carousel_focus","inner_focus_carousel","focus_carousel","channel_mg_inner_focus_carousel","poster_focus","channel_focus","user_center_ad_middle"];
+  const OP_TITLES = [];
   const KEEP_TITLES = ["帮助反馈","帮助与反馈","观看历史","下载","预约","加追","收藏","订单资产","设备","设置","专属客服"];
   const AD_MODULE_IDS = ["outerPaster"];
   const FEED_MODULE_TAGS = ["waterfall_feeds_module_mergeid"];
-  const PROMO_TITLES = ["Q币", "首发下载", "囤券", "折上折"];
-  const MARKERS = ["AdFeedInfo", "AdResponseInfo", "InnerAd", "LoadingConfig", "PreloadResourceInfo", "GetTabListRsp", "_ad", "teenager_popup_ctrl", "poster_focus_card", "立即查看", "立即观看"].concat(DROP_MODULES).concat(OP_TITLES).concat(PROMO_TITLES);
+  const MARKERS = ["AdFeedInfo", "AdResponseInfo", "InnerAd", "LoadingConfig", "PreloadResourceInfo", "GetTabListRsp", "_ad", "teenager_popup_ctrl"].concat(DROP_MODULES).concat(OP_TITLES);
   const BLOCK_FUNCS = [
     "/trpc.business_splash.ad_ssp_splash.splashService/GetSplashPreload",
     "/trpc.business_splash.ad_ssp_splash.splashService/GetSplashRealtimePoll",
@@ -41,14 +40,11 @@ var $done = function (r) {
     "/trpc.video_pay_ffgn.vipcenter.VCUpgradeDialogService/getUpgradeDialogData",
     "/trpc.activity.memberExperience.ActivityTcp/getHomeGrowPopupUrl",
     "/trpc.reward_ad_ssp.reward_judgment.pendant/GetRewardPendant",
-    "/trpc.business_feeds.video_ad_ssp_feeds.ServerAdFeedsVideo/GetPersonalCenterAdData",
-    "/trpc.promotion.adapter.adapter/GetFloatActivity",
-    "/trpc.promotion.adapter.adapter/GetPromotionGlobalConfig",
-    "/trpc.iwan.valueattribution.ValueAttribution/AttributionReport"
+    "/trpc.business_feeds.video_ad_ssp_feeds.ServerAdFeedsVideo/GetPersonalCenterAdData"
   ];
   const CORE_FUNC = /(login|logout|pay|order|playinfo|getvideoinfo|videourl|drm|license|checktime|iaptype)/i;
-  const AD_FUNC_RE = /(ad_ssp|ssp_|slotad|feedad|bannerad|advert|getads|adservice|ad_service|splash|popup|pendant|kandian|reward_ad|personal.*ad|ad.*personal|[_./]ad[_./]|[_./]ads[_./]|creative.*slot|slot.*creative|float.*activity|promotion|iwan|welfare)/i;
-  function isAdFunc(f){ if(!f) return false; const g=f.replace(/J$/,""); return !CORE_FUNC.test(g) && (BLOCK_FUNCS.indexOf(g)>=0 || AD_FUNC_RE.test(g)); }
+  const AD_FUNC_RE = /(ad_ssp|ssp_|slotad|feedad|bannerad|advert|getads|adservice|ad_service|splash|popup|pendant|kandian|reward_ad|personal.*ad|ad.*personal|[_./]ad[_./]|[_./]ads[_./]|creative.*slot|slot.*creative)/i;
+  function isAdFunc(f){ return !!f && !CORE_FUNC.test(f) && (BLOCK_FUNCS.indexOf(f)>=0 || AD_FUNC_RE.test(f)); }
   const JCE_TEEN_CONFIG = 89738;
   const JCE_PLAY_TIPS = 126577;
   // 播放器贴片广告(前贴/中插)，body tag2 为广告单列表
@@ -377,8 +373,6 @@ var $done = function (r) {
     return false;
   }
   function isAdElement(b, x, kids) {
-    // 轮播推广卡: poster_focus_card + 立即查看 + 抽Q币/囤券类文案; 内容卡按钮为立即观看, 含内容卡的祖先不删只递归
-    if (x.e - x.vs < 8192 && has("poster_focus_card", x.vs, x.e) && has("立即查看", x.vs, x.e) && !has("立即观看", x.vs, x.e) && PROMO_TITLES.some(t => has(t, x.vs, x.e))) return true;
     if (x.e - x.vs < 65536 && OP_TITLES.some(t => has(t, x.vs, x.e)) && !hasKeep(b, x.vs, x.e)) return true;
     for (const k of kids) {
       if (k.w !== 2 || (k.f !== 1 && k.f !== 2 && k.f !== 10)) continue;
@@ -470,13 +464,9 @@ var $done = function (r) {
     if (find(b, PC_PAGE, s, e) >= 0) {
       const f5 = top.find(x => x.f === 5 && x.w === 2 && find(b, PC_PAGE, x.vs, x.e) >= 0);
       if (f5) {
-        // 删 AdFeed 兄弟帧后必须继续 clean 本体, 否则金币中心~更多整列漏删 (2026-12-17 实机根源)
         const edits = new Map();
         for (const x of top) if (x.w === 2 && x !== f5 && find(b, AD_FEED, x.vs, x.e) >= 0) edits.set(x, DROP);
-        if (edits.size) {
-          const nb = rebuild(b, s, e, top, edits);
-          if (nb) { indexMarkers(nb, 0, nb.length); const c = clean(nb, 0, nb.length, 0); return c || nb; }
-        }
+        if (edits.size) return rebuild(b, s, e, top, edits);
       }
     }
     return clean(b, s, e, 0);
@@ -858,25 +848,7 @@ var $done = function (r) {
     o.enableHdns = false;
     return JSON.stringify(o);
   }
- 
-  const OP_CONFIG_KEYS = OP_TITLES.concat(["金币","福利中心","游戏中心","商城","装扮","更多"]);
-  function stripOpKeys(v) {
-    let ch = false;
-    if (Array.isArray(v)) { for (const x of v) if (stripOpKeys(x)) ch = true; return ch; }
-    if (!v || typeof v !== "object") return false;
-    for (const k of Object.keys(v)) {
-      if (OP_CONFIG_KEYS.indexOf(k) >= 0) { delete v[k]; ch = true; }
-      else if (stripOpKeys(v[k])) ch = true;
-    }
-    return ch;
-  }
-  function patchOpConfig(js) {
-    let o;
-    try { o = JSON.parse(js); } catch (x) { return null; }
-    if (!o || typeof o !== "object") return null;
-    return stripOpKeys(o) ? JSON.stringify(o) : null;
-  }
-  const AB_PATCH = { simple_mode_config: patchSimpleMode, ios_nx_netframework_compatible: patchNoQuic, ios_nx_netframework_compatible_bbtf: patchNoQuic, network_resolve_config: patchNoPreResolve };
+   const AB_PATCH = { simple_mode_config: patchSimpleMode, ios_nx_netframework_compatible: patchNoQuic, ios_nx_netframework_compatible_bbtf: patchNoQuic, network_resolve_config: patchNoPreResolve };
   const AB_NEEDLES = [utf8(SIMPLE_KEY), utf8("ios_nx_netframework_compatible"), utf8("network_resolve_config")];
   function onAbConfig(raw) {
     let u8 = raw, gz = false;
@@ -886,15 +858,15 @@ var $done = function (r) {
     const edits = new Map();
     let found = false;
     for (const x of top) {
-      if (x.f !== 3 || x.w !== 2 || !(AB_NEEDLES.some(kb => find(u8, kb, x.vs, x.e) >= 0) || OP_TITLES.some(t => find(u8, utf8(t), x.vs, x.e) >= 0))) continue;
+      if (x.f !== 3 || x.w !== 2 || !AB_NEEDLES.some(kb => find(u8, kb, x.vs, x.e) >= 0)) continue;
       const ef = parse(u8, x.vs, x.e);
       const k = ef && ef.find(z => z.f === 1 && z.w === 2), v = ef && ef.find(z => z.f === 2 && z.w === 2);
       const key = k && v ? ascii(u8, k.vs, k.e) : null;
-      if (!key) continue;
+      if (!key || !Object.prototype.hasOwnProperty.call(AB_PATCH, key)) continue;
       const vf = parse(u8, v.vs, v.e), j = vf && vf.find(z => z.f === 1 && z.w === 2);
       if (!j) continue;
       if (key === SIMPLE_KEY) found = true;
-      const js = text(u8, j.vs, j.e); let nj = js && Object.prototype.hasOwnProperty.call(AB_PATCH, key) ? AB_PATCH[key](js) : null; if (js && OP_TITLES.some(t => js.indexOf(t) >= 0)) { const oc = patchOpConfig(nj || js); if (oc) nj = oc; }
+      const js = text(u8, j.vs, j.e), nj = js ? AB_PATCH[key](js) : null;
       if (!nj) continue;
       const vm = new Map();
       vm.set(j, lenField(1, utf8(nj)));
@@ -909,54 +881,17 @@ var $done = function (r) {
     return gz ? gzip(out) : out;
   }
 
-
-  function onTabJson(b) {
-    const s = text(b, 0, b.length);
-    if (!s || s[0] !== "{") return null;
-    let o;
-    try { o = JSON.parse(s); } catch (x) { return null; }
-    if (!o || typeof o !== "object" || !o.data || typeof o.data !== "object") return null;
-    let ch = stripOpKeys(o);
-    const cur = o.data[SIMPLE_KEY];
-    const want = simpleModeJson();
-    if (!cur || cur.value !== want) { o.data[SIMPLE_KEY] = { value: want, condition_id: 0, exp_data: null, key: SIMPLE_KEY }; ch = true; }
-    return ch ? utf8(JSON.stringify(o)) : null;
-  }
-  function onPbJson(b) {
-    const s = text(b, 0, b.length);
-    if (!s || s[0] !== "{") return null;
-    let o; try { o = JSON.parse(s); } catch (x) { return null; }
-    let ch = false;
-    const badType = /notice|benefit|feeds|mall|goods|lottery|coupon|welfare|promo/i;
-    const walk = v => {
-      if (Array.isArray(v)) {
-        for (let i = v.length - 1; i >= 0; i--) {
-          const x = v[i];
-          if (x && typeof x === "object" && typeof x.type === "string" && badType.test(x.type)) { v.splice(i, 1); ch = true; }
-          else walk(x);
-        }
-      } else if (v && typeof v === "object") {
-        for (const k of Object.keys(v)) {
-          if (OP_TITLES.indexOf(k) >= 0) { delete v[k]; ch = true; }
-          else walk(v[k]);
-        }
-      }
-    };
-    walk(o);
-    if (o.data && Array.isArray(o.data.CardList)) { o.data.CardList = o.data.CardList.filter(c => !(c && badType.test(c.type || ""))); ch = true; }
-    return ch ? utf8(JSON.stringify(o)) : null;
-  }
   function reqHeaders() {
     const h = Object.assign({}, $request.headers || {});
     let ch = false;
-    for (const k of Object.keys(h)) if (/^(if-none-match|if-modified-since|if-match|if-unmodified-since|content-length)$/i.test(k)) { delete h[k]; ch = true; }
+    for (const k of Object.keys(h)) if (/^(if-none-match|if-modified-since|if-match|if-unmodified-since)$/i.test(k)) { delete h[k]; ch = true; }
     if (h["Cache-Control"] !== "no-cache") { h["Cache-Control"] = "no-cache"; ch = true; }
     if (h["Pragma"] !== "no-cache") { h["Pragma"] = "no-cache"; ch = true; }
     return ch ? h : null;
   }
   function respHeaders() {
     const h = Object.assign({}, ($response && $response.headers) || {});
-    for (const k of Object.keys(h)) if (/^(etag|last-modified|age|content-length)$/i.test(k)) delete h[k];
+    for (const k of Object.keys(h)) if (/^(etag|last-modified|age)$/i.test(k)) delete h[k];
     h["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0";
     h["Pragma"] = "no-cache";
     h["Expires"] = "0";
@@ -1004,8 +939,7 @@ var $done = function (r) {
       if (b && b.length) {
         if (host === "i.video.qq.com" || host === "api6.poll.video.qq.com") r = onTrpcResponse(b);
         else if (host === "iacc.qq.com") r = onJce(b);
-        else if (host === "pbaccess.video.qq.com") r = onPbJson(b);
-        else if ((host === "config.ab.qq.com" || host === "tab.video.qq.com") && /\/tab\/(GetTabRemoteConfig|GetTabToggle)$/.test(url.split("?")[0])) r = onTabJson(b) || onAbConfig(b);
+        else if (host === "config.ab.qq.com" && url.split("?")[0].endsWith("/tab/GetTabRemoteConfig")) r = onAbConfig(b);
       }
       $done(r ? { bodyBytes: toBuf(r), headers: respHeaders() } : { headers: respHeaders() });
     } catch (e) {
