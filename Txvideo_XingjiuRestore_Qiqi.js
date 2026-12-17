@@ -1,4 +1,4 @@
-// txrestore-v20261217-cachemerge-promocard
+// txrestore-v20261217-cachemerge-promocard-quictabconfig
 // 腾讯视频净化 七七版: ZenmoFeiShi/Qx Txvideoad.js 原脚本 + Loon 兼容层 + tv23缓存标识清理/禁止缓存/开屏预加载清理
 // 原脚本为 QX 专用: 读 $request/$response.bodyBytes, $done({bodyBytes})
 // Loon binary_body_mode: body 为 Uint8Array, $done({body:Uint8Array}); 不映射则 bodyBytes 为 undefined, 脚本永远空转
@@ -851,7 +851,25 @@ var $done = function (r) {
     o.enableHdns = false;
     return JSON.stringify(o);
   }
-   const AB_PATCH = { simple_mode_config: patchSimpleMode, ios_nx_netframework_compatible: patchNoQuic, ios_nx_netframework_compatible_bbtf: patchNoQuic, network_resolve_config: patchNoPreResolve };
+ 
+  const OP_CONFIG_KEYS = OP_TITLES.concat(["金币","福利中心","游戏中心","商城","装扮","更多"]);
+  function stripOpKeys(v) {
+    let ch = false;
+    if (Array.isArray(v)) { for (const x of v) if (stripOpKeys(x)) ch = true; return ch; }
+    if (!v || typeof v !== "object") return false;
+    for (const k of Object.keys(v)) {
+      if (OP_CONFIG_KEYS.indexOf(k) >= 0) { delete v[k]; ch = true; }
+      else if (stripOpKeys(v[k])) ch = true;
+    }
+    return ch;
+  }
+  function patchOpConfig(js) {
+    let o;
+    try { o = JSON.parse(js); } catch (x) { return null; }
+    if (!o || typeof o !== "object") return null;
+    return stripOpKeys(o) ? JSON.stringify(o) : null;
+  }
+  const AB_PATCH = { simple_mode_config: patchSimpleMode, ios_nx_netframework_compatible: patchNoQuic, ios_nx_netframework_compatible_bbtf: patchNoQuic, network_resolve_config: patchNoPreResolve };
   const AB_NEEDLES = [utf8(SIMPLE_KEY), utf8("ios_nx_netframework_compatible"), utf8("network_resolve_config")];
   function onAbConfig(raw) {
     let u8 = raw, gz = false;
@@ -861,15 +879,15 @@ var $done = function (r) {
     const edits = new Map();
     let found = false;
     for (const x of top) {
-      if (x.f !== 3 || x.w !== 2 || !AB_NEEDLES.some(kb => find(u8, kb, x.vs, x.e) >= 0)) continue;
+      if (x.f !== 3 || x.w !== 2 || !(AB_NEEDLES.some(kb => find(u8, kb, x.vs, x.e) >= 0) || OP_TITLES.some(t => find(u8, utf8(t), x.vs, x.e) >= 0))) continue;
       const ef = parse(u8, x.vs, x.e);
       const k = ef && ef.find(z => z.f === 1 && z.w === 2), v = ef && ef.find(z => z.f === 2 && z.w === 2);
       const key = k && v ? ascii(u8, k.vs, k.e) : null;
-      if (!key || !Object.prototype.hasOwnProperty.call(AB_PATCH, key)) continue;
+      if (!key) continue;
       const vf = parse(u8, v.vs, v.e), j = vf && vf.find(z => z.f === 1 && z.w === 2);
       if (!j) continue;
       if (key === SIMPLE_KEY) found = true;
-      const js = text(u8, j.vs, j.e), nj = js ? AB_PATCH[key](js) : null;
+      const js = text(u8, j.vs, j.e); let nj = js && Object.prototype.hasOwnProperty.call(AB_PATCH, key) ? AB_PATCH[key](js) : null; if (js && OP_TITLES.some(t => js.indexOf(t) >= 0)) { const oc = patchOpConfig(nj || js); if (oc) nj = oc; }
       if (!nj) continue;
       const vm = new Map();
       vm.set(j, lenField(1, utf8(nj)));
@@ -884,6 +902,19 @@ var $done = function (r) {
     return gz ? gzip(out) : out;
   }
 
+
+  function onTabJson(b) {
+    const s = text(b, 0, b.length);
+    if (!s || s[0] !== "{") return null;
+    let o;
+    try { o = JSON.parse(s); } catch (x) { return null; }
+    if (!o || typeof o !== "object" || !o.data || typeof o.data !== "object") return null;
+    let ch = stripOpKeys(o);
+    const cur = o.data[SIMPLE_KEY];
+    const want = simpleModeJson();
+    if (!cur || cur.value !== want) { o.data[SIMPLE_KEY] = { value: want, condition_id: 0, exp_data: null, key: SIMPLE_KEY }; ch = true; }
+    return ch ? utf8(JSON.stringify(o)) : null;
+  }
   function reqHeaders() {
     const h = Object.assign({}, $request.headers || {});
     let ch = false;
@@ -942,7 +973,7 @@ var $done = function (r) {
       if (b && b.length) {
         if (host === "i.video.qq.com" || host === "api6.poll.video.qq.com") r = onTrpcResponse(b);
         else if (host === "iacc.qq.com") r = onJce(b);
-        else if (host === "config.ab.qq.com" && url.split("?")[0].endsWith("/tab/GetTabRemoteConfig")) r = onAbConfig(b);
+        else if ((host === "config.ab.qq.com" || host === "tab.video.qq.com") && /\/tab\/(GetTabRemoteConfig|GetTabToggle)$/.test(url.split("?")[0])) r = onTabJson(b) || onAbConfig(b);
       }
       $done(r ? { bodyBytes: toBuf(r), headers: respHeaders() } : { headers: respHeaders() });
     } catch (e) {
