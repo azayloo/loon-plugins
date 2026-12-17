@@ -1,4 +1,4 @@
-// txrestore-v20261217-loginfix
+// txrestore-v20261217-cold2
 // 腾讯视频净化 七七版: ZenmoFeiShi/Qx Txvideoad.js 原脚本 + Loon 兼容层 + tv23缓存标识清理/禁止缓存/开屏预加载清理
 // 原脚本为 QX 专用: 读 $request/$response.bodyBytes, $done({bodyBytes})
 // Loon binary_body_mode: body 为 Uint8Array, $done({body:Uint8Array}); 不映射则 bodyBytes 为 undefined, 脚本永远空转
@@ -648,6 +648,32 @@ var $done = function (r) {
     }
     return n;
   }
+  function scrambleIdStrings(out, s, e) {
+    // 二次冷启动:标识不只在 map/JSON 里,也有 plain protobuf 字符串字段形态。
+    // 找到标识键名后,把其后 64 字节内第一段 >=8 的可打印值整段扰动,
+    // 让服务端认不出旧标识、只能全量下发;键名本身与函数名不动。
+    let n = 0;
+    for (const key of ID_KEYS) {
+      const nb = utf8(key);
+      for (let p = s; (p = find(out, nb, p, e)) >= 0; p += nb.length) {
+        if (p > s) { const pv = out[p - 1]; if ((pv >= 0x30 && pv <= 0x39) || (pv >= 0x41 && pv <= 0x5a) || (pv >= 0x61 && pv <= 0x7a) || pv === 0x5f) continue; }
+        if (p + nb.length < e) { const nv = out[p + nb.length]; if ((nv >= 0x30 && nv <= 0x39) || (nv >= 0x41 && nv <= 0x5a) || (nv >= 0x61 && nv <= 0x7a) || nv === 0x5f) continue; }
+        let q = p + nb.length;
+        const lim = Math.min(e, q + 64);
+        while (q < lim) {
+          const c = out[q];
+          if ((c >= 0x30 && c <= 0x39) || (c >= 0x41 && c <= 0x5a) || (c >= 0x61 && c <= 0x7a) || c === 0x2d || c === 0x5f) {
+            let r = q;
+            while (r < e) { const d = out[r]; if (!((d >= 0x30 && d <= 0x39) || (d >= 0x41 && d <= 0x5a) || (d >= 0x61 && d <= 0x7a) || d === 0x2d || d === 0x5f || d === 0x2e)) break; r++; }
+            if (r - q >= 8) { scramble(out, q, r); n++; }
+            break;
+          }
+          q++;
+        }
+      }
+    }
+    return n;
+  }
   function frameFunc(u8, hs, he) {
     const hd = parse(u8, hs, he), fn = hd && hd.find(x => x.f === 7 && x.w === 2);
     return fn ? ascii(u8, fn.vs, fn.e) : null;
@@ -663,7 +689,16 @@ var $done = function (r) {
     let body = transform(u8, s + 16 + hl, e);
     if (!body) body = dropWalk(u8, s + 16 + hl, e, 0);
     else { const nb = dropWalk(body, 0, body.length, 0); if (nb) body = nb; }
-    if (!body) return null;
+    if (!body) {
+      // 小包/增量包:内容清不动也要扰动标识,逼下一次全量,断本地缓存回填
+      const cp = u8.slice(s, e);
+      if (!scrambleIdStrings(cp, 16 + hl, cp.length) && !bustJson(cp, cp, 16 + hl, cp.length)) return null;
+      put32(cp, 4, cp.length);
+      return cp;
+    }
+    body = body.slice();
+    scrambleIdStrings(body, 0, body.length);
+    bustJson(body, body, 0, body.length);
     const out = concat([u8.subarray(s, s + 16 + hl), body]);
     put32(out, 4, out.length);
     return out;
@@ -687,11 +722,20 @@ var $done = function (r) {
       p += total;
     }
     if (p === u8.length && parts.length > 1) return changed ? (gz ? gzip(concat(parts)) : concat(parts)) : null;
+    const jce = onJce(u8);
+    if (jce) return gz ? gzip(jce) : jce;
     indexMarkers(u8, 0, u8.length);
     let body = has(null, 0, u8.length) ? transform(u8, 0, u8.length) : null;
     if (!body) body = dropWalk(u8, 0, u8.length, 0);
     else { const nb = dropWalk(body, 0, body.length, 0); if (nb) body = nb; }
-    if (!body) return null;
+    if (!body) {
+      const cp = u8.slice();
+      if (!scrambleIdStrings(cp, 0, cp.length) && !bustJson(cp, cp, 0, cp.length)) return null;
+      return gz ? gzip(cp) : cp;
+    }
+    body = body.slice();
+    scrambleIdStrings(body, 0, body.length);
+    bustJson(body, body, 0, body.length);
     return gz ? gzip(body) : body;
   }
   function onTrpcRequest(raw) {
@@ -723,7 +767,7 @@ var $done = function (r) {
     const dropped = dropWalk(u8, fr.he, u8.length, 0);
     const base = dropped ? concat([u8.subarray(0, fr.he), dropped]) : u8.slice();
     if (dropped) put32(base, 4, base.length);
-    const n = bustJson(base, base, fr.he, base.length);
+    const n = bustJson(base, base, fr.he, base.length) + scrambleIdStrings(base, fr.he, base.length);
     if (!dropped && !n) return null;
     return gz ? gzip(base) : base;
   }
@@ -1019,8 +1063,12 @@ var $done = function (r) {
     const isResp = typeof $response !== "undefined" && $response !== null;
     try {
       if (!isResp) {
-        const b = (host === "i.video.qq.com" || host === "api6.poll.video.qq.com") ? toU8($request.bodyBytes) : null;
-        const r = b && b.length ? onTrpcRequest(b) : null;
+        const b = toU8($request.bodyBytes);
+        let r = b && b.length ? onTrpcRequest(b) : null;
+        if (!r && b && b.length && host !== "rdelivery.qq.com" && !trpcFrame(b)) {
+          const cp = b.slice();
+          if (scrambleIdStrings(cp, 0, cp.length) + bustJson(cp, cp, 0, cp.length)) r = cp;
+        }
         const rh = reqHeaders();
         const o = {};
         if (r) o.bodyBytes = toBuf(r);
@@ -1056,7 +1104,7 @@ var $done = function (r) {
       if (b && b.length) {
         if (host === "i.video.qq.com" || host === "api6.poll.video.qq.com") r = onTrpcResponse(b);
         else if (host === "iacc.qq.com") r = onJce(b);
-        else if (host === "config.ab.qq.com" && url.split("?")[0].endsWith("/tab/GetTabRemoteConfig")) r = onAbConfig(b);
+        else if (host === "config.ab.qq.com") r = onAbConfig(b) || onTrpcResponse(b);
       }
       $done(r ? { bodyBytes: toBuf(r), headers: respHeaders() } : { headers: respHeaders() });
     } catch (e) {
