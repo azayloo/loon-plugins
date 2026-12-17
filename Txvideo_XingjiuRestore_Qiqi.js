@@ -1,4 +1,4 @@
-// txrestore-v20261217-cachemerge
+// txrestore-v20261217-cachemerge-promocard
 // 腾讯视频净化 七七版: ZenmoFeiShi/Qx Txvideoad.js 原脚本 + Loon 兼容层 + tv23缓存标识清理/禁止缓存/开屏预加载清理
 // 原脚本为 QX 专用: 读 $request/$response.bodyBytes, $done({bodyBytes})
 // Loon binary_body_mode: body 为 Uint8Array, $done({body:Uint8Array}); 不映射则 bodyBytes 为 undefined, 脚本永远空转
@@ -23,7 +23,8 @@ var $done = function (r) {
   const KEEP_TITLES = ["帮助反馈","帮助与反馈","观看历史","下载","预约","加追","收藏","订单资产","设备","设置","专属客服"];
   const AD_MODULE_IDS = ["outerPaster"];
   const FEED_MODULE_TAGS = ["waterfall_feeds_module_mergeid"];
-  const MARKERS = ["AdFeedInfo", "AdResponseInfo", "InnerAd", "LoadingConfig", "PreloadResourceInfo", "GetTabListRsp", "_ad", "teenager_popup_ctrl"].concat(DROP_MODULES).concat(OP_TITLES);
+  const PROMO_TITLES = ["Q币", "首发下载", "囤券", "折上折"];
+  const MARKERS = ["AdFeedInfo", "AdResponseInfo", "InnerAd", "LoadingConfig", "PreloadResourceInfo", "GetTabListRsp", "_ad", "teenager_popup_ctrl", "poster_focus_card", "立即查看", "立即观看"].concat(DROP_MODULES).concat(OP_TITLES).concat(PROMO_TITLES);
   const BLOCK_FUNCS = [
     "/trpc.business_splash.ad_ssp_splash.splashService/GetSplashPreload",
     "/trpc.business_splash.ad_ssp_splash.splashService/GetSplashRealtimePoll",
@@ -373,6 +374,8 @@ var $done = function (r) {
     return false;
   }
   function isAdElement(b, x, kids) {
+    // 轮播推广卡: poster_focus_card + 立即查看 + 抽Q币/囤券类文案; 内容卡按钮为立即观看, 含内容卡的祖先不删只递归
+    if (x.e - x.vs < 8192 && has("poster_focus_card", x.vs, x.e) && has("立即查看", x.vs, x.e) && !has("立即观看", x.vs, x.e) && PROMO_TITLES.some(t => has(t, x.vs, x.e))) return true;
     if (x.e - x.vs < 65536 && OP_TITLES.some(t => has(t, x.vs, x.e)) && !hasKeep(b, x.vs, x.e)) return true;
     for (const k of kids) {
       if (k.w !== 2 || (k.f !== 1 && k.f !== 2 && k.f !== 10)) continue;
