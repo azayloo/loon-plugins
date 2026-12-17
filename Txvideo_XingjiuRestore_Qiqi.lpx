@@ -14,14 +14,29 @@ AND,((DOMAIN,tab.video.qq.com),(PROTOCOL,QUIC)),REJECT
 AND,((DOMAIN,rdelivery.qq.com),(PROTOCOL,QUIC)),REJECT
 DOMAIN,iacc.stgw.qq.com,REJECT
 DOMAIN,tacc.video.qq.com,REJECT
+DOMAIN,a.iwan.qq.com,REJECT
+DOMAIN,actapi.iwan.qq.com,REJECT
+DOMAIN,s.iwan.qq.com,REJECT
+DOMAIN,iwan.qq.com,REJECT
+DOMAIN,mall.video.qq.com,REJECT
+DOMAIN,activity.video.qq.com,REJECT
+DOMAIN,sdkreport.e.qq.com,REJECT
+DOMAIN,api.edgequery.net,REJECT
+DOMAIN,api.edgequery.cc,REJECT
+AND,((DOMAIN,pbaccess.video.qq.com),(PROTOCOL,QUIC)),REJECT
+URL-REGEX,^https?://film\.video\.qq\.com/(x/welfare|magic-act),REJECT
+URL-REGEX,^https?://vip\.video\.qq\.com/rpc/trpc\.vip_ad_promotion\.,REJECT
+URL-REGEX,^https?://pbaccess\.video\.qq\.com/trpc\.(ecommerce_mall|video_ec_user)\.,REJECT
 
 [Script]
-request if ${url} ~= /^https?:\/\/i\.video\.qq\.com\/(?:\?.*)?$/ then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@8b7cc334b4c988736f5e42fbab46ef0d8ecb1c57/Txvideo_XingjiuRestore_Qiqi.js") with requires_body=true, binary_body_mode=true, tag="腾讯视频净化·请求"
-response if ${url} ~= /^https?:\/\/i\.video\.qq\.com\/(?:\?.*)?$/ then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@8b7cc334b4c988736f5e42fbab46ef0d8ecb1c57/Txvideo_XingjiuRestore_Qiqi.js") with requires_body=true, binary_body_mode=true, tag="腾讯视频净化·播放"
-response if ${url} ~= /^https?:\/\/iacc\.qq\.com\/(?:\?.*)?$/ then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@8b7cc334b4c988736f5e42fbab46ef0d8ecb1c57/Txvideo_XingjiuRestore_Qiqi.js") with requires_body=true, binary_body_mode=true, tag="腾讯视频净化·开屏"
-response if ${url} ~= /^https?:\/\/config\.ab\.qq\.com\/tab\/(?:GetTabRemoteConfig|GetTabToggle)(?:\?.*)?$/ then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@8b7cc334b4c988736f5e42fbab46ef0d8ecb1c57/Txvideo_XingjiuRestore_Qiqi.js") with requires_body=true, binary_body_mode=true, tag="腾讯视频净化·Tab"
-response if ${url} ~= /^https?:\/\/tab\.video\.qq\.com\/tab\/(?:GetTabRemoteConfig|GetTabToggle)(?:\?.*)?$/ then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@8b7cc334b4c988736f5e42fbab46ef0d8ecb1c57/Txvideo_XingjiuRestore_Qiqi.js") with requires_body=true, binary_body_mode=true, tag="腾讯视频净化·Tab通道"
-response if ${url} ~= /^https:\/\/rdelivery\.qq\.com\/v1\/sdkconfig\/get(?:\?.*)?$/ then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@8b7cc334b4c988736f5e42fbab46ef0d8ecb1c57/Txvideo_XingjiuRestore_Qiqi.js") with requires_body=true, tag="腾讯视频净化·配置"
+request if ${url} ~= /^https?:\/\/i\.video\.qq\.com\/(?:\?.*)?$/ then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@06ff195b88d7dcd01565759a56721c6d2ded93de/Txvideo_XingjiuRestore_Qiqi.js") with requires_body=true, binary_body_mode=true, tag="腾讯视频净化·请求"
+response if ${url} ~= /^https?:\/\/i\.video\.qq\.com\/(?:\?.*)?$/ then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@06ff195b88d7dcd01565759a56721c6d2ded93de/Txvideo_XingjiuRestore_Qiqi.js") with requires_body=true, binary_body_mode=true, tag="腾讯视频净化·播放"
+response if ${url} ~= /^https?:\/\/iacc\.qq\.com\/(?:\?.*)?$/ then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@06ff195b88d7dcd01565759a56721c6d2ded93de/Txvideo_XingjiuRestore_Qiqi.js") with requires_body=true, binary_body_mode=true, tag="腾讯视频净化·开屏"
+response if ${url} ~= /^https?:\/\/config\.ab\.qq\.com\/tab\/(?:GetTabRemoteConfig|GetTabToggle)(?:\?.*)?$/ then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@06ff195b88d7dcd01565759a56721c6d2ded93de/Txvideo_XingjiuRestore_Qiqi.js") with requires_body=true, binary_body_mode=true, tag="腾讯视频净化·Tab"
+response if ${url} ~= /^https?:\/\/tab\.video\.qq\.com\/tab\/(?:GetTabRemoteConfig|GetTabToggle)(?:\?.*)?$/ then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@06ff195b88d7dcd01565759a56721c6d2ded93de/Txvideo_XingjiuRestore_Qiqi.js") with requires_body=true, binary_body_mode=true, tag="腾讯视频净化·Tab通道"
+response if ${url} ~= /^https:\/\/rdelivery\.qq\.com\/v1\/sdkconfig\/get(?:\?.*)?$/ then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@06ff195b88d7dcd01565759a56721c6d2ded93de/Txvideo_XingjiuRestore_Qiqi.js") with requires_body=true, tag="腾讯视频净化·配置"
+
+response if ${url} ~= /^https?:\/\/pbaccess\.video\.qq\.com\/trpc\.vector_layout\.page_view\.PageService\/getPage(?:\?.*)?$/ then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@06ff195b88d7dcd01565759a56721c6d2ded93de/Txvideo_XingjiuRestore_Qiqi.js") with requires_body=true, binary_body_mode=true, tag="腾讯视频净化·商城页"
 
 [MITM]
-hostname = i.video.qq.com, iacc.qq.com, config.ab.qq.com, tab.video.qq.com, rdelivery.qq.com
+hostname = i.video.qq.com, iacc.qq.com, config.ab.qq.com, tab.video.qq.com, rdelivery.qq.com, pbaccess.video.qq.com, film.video.qq.com, vip.video.qq.com
