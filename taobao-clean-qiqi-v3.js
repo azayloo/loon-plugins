@@ -1,4 +1,5 @@
-// Taobao clean v5 (Qiqi, self-written)
+// Taobao clean v6 (Qiqi, self-written) marker=tb-clean-v20261217-top-recommend-shangou
+// Home top tabs: keep only 推荐 + 闪购. Bottom bar: hide 视频.
 // Structured approach: home = data.containers.*.{base,delta}.sections[]
 // (sectionBizCode decides), mine = hierarchy modules, mine feed =
 // relationrecommend API intercepted at request phase. Feed sections and
@@ -48,23 +49,26 @@
     return JUNK_BIZ.some(function (j) { return bc.indexOf(j) >= 0; }) ||
       bc.indexOf("ad_") === 0 || bc.slice(-3) === "_ad";
   }
+  function isKeepTopTab(tb) {
+    if (!tb || typeof tb !== "object") return false;
+    var names = [tb.text, tb.name, tb.title, tb.tabName].map(function (x) { return String(x || "").trim(); });
+    if (names.indexOf("推荐") >= 0 || names.indexOf("闪购") >= 0) return true;
+    var ids = [tb.tabId, tb.id, tb.refId, tb.channelId, tb.bizCode].map(function (x) { return String(x || "").toLowerCase(); }).join(" ");
+    if (/(^|\s)recommend(\s|$)|shangou|flash[_-]?sale|instant[_-]?retail/.test(ids)) return true;
+    var t = textOf(tb, 200);
+    if (t.indexOf("国补") >= 0 || t.indexOf("关注") >= 0 || t.indexOf("直播") >= 0 || t.indexOf("短剧") >= 0) return false;
+    return /(^|\s)(推荐|闪购)(\s|$)/.test(t);
+  }
   function cleanTabs(sec) {
     var tabs = sec && sec.content && sec.content.tabs;
     if (!tabs || typeof tabs !== "object") return false;
     if (Array.isArray(tabs)) {
-      var keptA = tabs.filter(function (tb) {
-        return String((tb && tb.tabId) || "").toLowerCase() === "recommend" ||
-          String((tb && tb.text) || "").trim() === "推荐";
-      });
+      var keptA = tabs.filter(isKeepTopTab);
       if (keptA.length && keptA.length < tabs.length) { sec.content.tabs = keptA; return true; }
       return false;
     }
-    var next = reindex(tabs, function (tb) {
-      var tid = String((tb && tb.tabId) || "").toLowerCase();
-      var txt = String((tb && tb.text) || "").trim();
-      return tid === "recommend" || txt === "推荐";
-    });
-    if (!next) return false;
+    var next = reindex(tabs, isKeepTopTab);
+    if (!next || !Object.keys(next).length) return false;
     sec.content.tabs = next; return true;
   }
   function cleanBottomTabList(holder) {
@@ -109,8 +113,8 @@
     if (Array.isArray(node)) {
       var isSecArr = node.some(function(x){ return x && typeof x === "object" && x.sectionBizCode; });
       var txt = isSecArr ? "" : node.map(function(x){return textOf(x,120);}).join("|");
-      if (node.length > 1 && node.length <= 12 && txt.length < 1200 && txt.indexOf("推荐") >= 0 && (txt.indexOf("国补") >= 0 || txt.indexOf("闪购") >= 0 || txt.indexOf("关注") >= 0)) {
-        var kept = node.filter(function(x){ var t=textOf(x,120); return t.indexOf("推荐")>=0 && t.indexOf("国补")<0; });
+      if (node.length > 1 && node.length <= 12 && txt.length < 1200 && txt.indexOf("推荐") >= 0 && (txt.indexOf("国补") >= 0 || txt.indexOf("闪购") >= 0 || txt.indexOf("关注") >= 0 || txt.indexOf("直播") >= 0 || txt.indexOf("短剧") >= 0)) {
+        var kept = node.filter(isKeepTopTab);
         if (kept.length && kept.length < node.length) { node.length = 0; kept.forEach(function(x){node.push(x);}); return true; }
       }
       if (node.length > 2 && node.length <= 8 && txt.length < 1200 && txt.indexOf("视频") >= 0 && txt.indexOf("首页") >= 0 && txt.indexOf("购物车") >= 0) {
@@ -124,7 +128,7 @@
       var v = node[k];
       if ((k === "tabs" || k === "tabList" || k === "channelTabs") && v && typeof v === "object" && !Array.isArray(v)) {
         if (Object.keys(v).length > 12) return;
-        var next = reindex(v, function(tb){ var t=textOf(tb,160); return t.indexOf("推荐")>=0 && t.indexOf("国补")<0 && t.indexOf("闪购")<0; });
+        var next = reindex(v, isKeepTopTab);
         if (next && Object.keys(next).length) { node[k] = next; changed = true; return; }
       }
       if (v && typeof v === "object" && sweepTabs(v, depth+1)) changed = true;
@@ -271,8 +275,14 @@
     }
     if (lower.indexOf("shot.resources.load") >= 0) {
       var dd = (root && root.data && typeof root.data === "object") ? root.data : root;
-      var s1 = cleanTabBarItems(dd, 0), s2 = sweepTabs(dd, 0);
-      return s1 || s2;
+      var s1 = cleanTabBarItems(dd, 0), s2 = sweepTabs(dd, 0), s3 = false;
+      if (dd.value && typeof dd.value === "object") {
+        Object.keys(dd.value).forEach(function (k) {
+          var t = textOf(dd.value[k], 400);
+          if (/guangguang|tab[_-]?video/.test(t) || t.indexOf("视频") >= 0) { delete dd.value[k]; s3 = true; }
+        });
+      }
+      return s1 || s2 || s3;
     }
     if (lower.indexOf("wireless.home") >= 0 || lower.indexOf("newface") >= 0) return cleanHome(root);
     if (/mclaren|mytaobao/.test(lower)) return cleanMine(root);
