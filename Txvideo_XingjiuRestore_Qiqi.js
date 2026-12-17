@@ -1,4 +1,4 @@
-// txrestore-v20261217-cachemerge
+// txrestore-v20261217-loginfix
 // 腾讯视频净化 七七版: ZenmoFeiShi/Qx Txvideoad.js 原脚本 + Loon 兼容层 + tv23缓存标识清理/禁止缓存/开屏预加载清理
 // 原脚本为 QX 专用: 读 $request/$response.bodyBytes, $done({bodyBytes})
 // Loon binary_body_mode: body 为 Uint8Array, $done({body:Uint8Array}); 不映射则 bodyBytes 为 undefined, 脚本永远空转
@@ -19,11 +19,11 @@ var $done = function (r) {
   const TAB_CUT_WHITELIST = "0;2;4";
   const AD_ANY = ["AdResponseInfo", "InnerAdPromotionEventList", "InnerAdCommonPromotionEventActivityList", "LoadingConfig", "PreloadResourceInfo", "AdFeedInfo"];
   const DROP_MODULES = ["user_center_more_function"];
-  const OP_TITLES = ["金币中心","游戏福利","GOODS商城","免费领绿钻","免费领会员","摸鱼免费玩","个性装扮","我的金币","我的游戏","草场地订单","我的资产","免流量领会员","领权益送会员","体育VIP","JUMP卡上新","优惠宽带"];
+  const OP_TITLES = ["金币中心","游戏福利","GOODS商城","免费领绿钻","免费领会员","摸鱼免费玩","个性装扮","我的金币","我的游戏","草场地订单","我的资产","免流量领会员","领权益送会员","体育VIP","JUMP卡上新","优惠宽带","更多"];
   const KEEP_TITLES = ["帮助反馈","帮助与反馈","观看历史","下载","预约","加追","收藏","订单资产","设备","设置","专属客服"];
   const AD_MODULE_IDS = ["outerPaster"];
   const FEED_MODULE_TAGS = ["waterfall_feeds_module_mergeid"];
-  const MARKERS = ["AdFeedInfo", "AdResponseInfo", "InnerAd", "LoadingConfig", "PreloadResourceInfo", "GetTabListRsp", "_ad", "teenager_popup_ctrl"].concat(DROP_MODULES).concat(OP_TITLES);
+  const MARKERS = ["AdFeedInfo", "AdResponseInfo", "InnerAd", "LoadingConfig", "PreloadResourceInfo", "GetTabListRsp", "_ad", "teenager_popup_ctrl"].concat(DROP_MODULES).concat(OP_TITLES).concat(["立即下载","了解详情","广告","查看完整视频","ad_label","adLabel","is_ad","isAd","creative_id","sponsored","\\u5e7f\\u544a","更多"]);
   const BLOCK_FUNCS = [
     "/trpc.business_splash.ad_ssp_splash.splashService/GetSplashPreload",
     "/trpc.business_splash.ad_ssp_splash.splashService/GetSplashRealtimePoll",
@@ -372,7 +372,24 @@ var $done = function (r) {
     }
     return false;
   }
+  const AD_LABEL = utf8("广告");
+  function hasAdLabel(b, s, e) {
+    for (let p = s; (p = find(b, AD_LABEL, p, e)) >= 0; p += AD_LABEL.length) {
+      const prev = p > s ? b[p - 1] : 0, next = p + 6 < e ? b[p + 6] : 0;
+      if (prev >= 6 && prev <= 40) return true;
+      if (prev === 0x22 && (next === 0x22 || next === 0x2e || next === 0xc2)) return true;
+      if ((prev === 0x3a || prev === 0x20) && next === 0x22) return true;
+    }
+    return find(b, utf8("\\u5e7f\\u544a"), s, e) >= 0;
+  }
+  function isContainer(kids) {
+    const cnt = {};
+    for (const k of kids) { cnt[k.f] = (cnt[k.f] || 0) + 1; if (cnt[k.f] >= 3 && k.w === 2 && k.e - k.vs > 200) return true; }
+    return false;
+  }
   function isAdElement(b, x, kids) {
+    if (x.e - x.vs < 524288 && !isContainer(kids) && has("立即下载", x.vs, x.e) && (has("了解详情", x.vs, x.e) || find(b, AD_LABEL, x.vs, x.e) >= 0) && !["帮助反馈","帮助与反馈","观看历史"].some(t => find(b, utf8(t), x.vs, x.e) >= 0)) return true;
+    if (x.e - x.vs < 1048576 && hasAdLabel(b, x.vs, x.e) && !hasKeep(b, x.vs, x.e) && find(b, utf8("重磅热播"), x.vs, x.e) < 0 && !isContainer(kids)) return true;
     if (x.e - x.vs < 65536 && OP_TITLES.some(t => has(t, x.vs, x.e)) && !hasKeep(b, x.vs, x.e)) return true;
     for (const k of kids) {
       if (k.w !== 2 || (k.f !== 1 && k.f !== 2 && k.f !== 10)) continue;
@@ -426,6 +443,98 @@ var $done = function (r) {
     const nv = rebuild(b, v.vs, v.e, vf, edits);
     return lenField(x.f, concat([b.subarray(x.vs, v.s), lenField(2, nv), b.subarray(v.e, x.e)]));
   }
+  function jsonAdObj(o) {
+    if (!o || typeof o !== "object" || Array.isArray(o)) return false;
+    const ks = Object.keys(o);
+    const str = JSON.stringify(o);
+    if (ks.some(k => /^(is_?ad|ad_?info|adInfo|advertiser|creative_?id|creativeId|sponsored)$/i.test(k)) && o[ks.find(k => /^(is_?ad|isAd)$/i.test(k))] !== false && o[ks.find(k => /^(is_?ad|isAd)$/i.test(k))] !== 0) return true;
+    const title = o.title || o.name || o.text || "";
+    if (OP_TITLES.indexOf(title) >= 0) return true;
+    if (/(^|["：:])广告(["，,]|$)/.test(str) && /(了解详情|立即下载|点击查看更多|广告创意)/.test(str)) return true;
+    if (o.ad_label === "广告" || o.adLabel === "广告" || o.label === "广告") return true;
+    for (const k in o) if (typeof o[k] === "string" && (o[k] === "广告" || o[k].indexOf("广告·") === 0 || o[k].indexOf("广告.") === 0)) return true;
+    return false;
+  }
+  function jsonCleanVal(o, depth) {
+    if (depth > 24 || !o || typeof o !== "object") return [o, false];
+    let changed = false;
+    if (Array.isArray(o)) {
+      const out = [];
+      for (const v of o) {
+        if (jsonAdObj(v)) { changed = true; continue; }
+        const r = jsonCleanVal(v, depth + 1);
+        if (r[1]) changed = true;
+        out.push(r[0]);
+      }
+      return [out, changed];
+    }
+    const out = {};
+    for (const k in o) {
+      const v = o[k];
+      if (/^(ad_?info|adInfo|advertiser|ad_?label|adLabel)$/i.test(k) && (v === "广告" || (v && typeof v === "object"))) { changed = true; continue; }
+      const r = jsonCleanVal(v, depth + 1);
+      if (r[1]) changed = true;
+      out[k] = r[0];
+    }
+    return [out, changed];
+  }
+  function jsonLeafClean(b, x) {
+    const t = text(b, x.vs, x.e);
+    if (!t) return null;
+    const tt = t.trim();
+    if (tt[0] !== "{" && tt[0] !== "[") return null;
+    let o;
+    try { o = JSON.parse(tt); } catch (err) { return null; }
+    if (jsonAdObj(o)) return DROP;
+    const r = jsonCleanVal(o, 0);
+    if (!r[1]) return null;
+    return lenField(x.f, utf8(JSON.stringify(r[0])));
+  }
+  function slideClean(b, x, kids) {
+    const byField = {};
+    for (const k of kids) if (k.w === 2) (byField[k.f] = byField[k.f] || []).push(k);
+    for (const f in byField) {
+      const slides = byField[f];
+      if (slides.length < 2) continue;
+      const adSlides = slides.filter(k => hasAdLabel(b, k.vs, k.e) && find(b, utf8("更新至"), k.vs, k.e) < 0 && !["帮助反馈","帮助与反馈","观看历史","专属客服"].some(t => find(b, utf8(t), k.vs, k.e) >= 0));
+      if (!adSlides.length) continue;
+      const edits = new Map();
+      for (const k of adSlides) edits.set(k, DROP);
+      const nb = rebuild(b, x.vs, x.e, kids, edits);
+      if (nb) return lenField(x.f, nb);
+    }
+    return null;
+  }
+  let FEED_MODE = true;
+  function firstCarouselDrop(b, fs, depth) {
+    // 学爱奇艺删 focus 大屏卡：五分类第一个内容模块若是轮播形（>=3 大 slide）整删，
+    // 不依赖广告标记文字（登录态广告标记可能是标志位/图片，文字判定会漏）
+    if (!FEED_MODE || depth > 3) return null;
+    const byField = {};
+    for (const x of fs) if (x.w === 2 && x.e - x.vs > 600) (byField[x.f] = byField[x.f] || []).push(x);
+    for (const f in byField) {
+      const mods = byField[f];
+      if (mods.length < 2) continue;
+      const first = mods[0];
+      if (first.e - first.vs > 4194304) continue;
+      if (find(b, utf8("重磅热播"), first.vs, first.e) >= 0) continue;
+      if (["帮助反馈","帮助与反馈","观看历史","专属客服"].some(t => find(b, utf8(t), first.vs, first.e) >= 0)) continue;
+      if (OP_TITLES.some(t => has(t, first.vs, first.e))) continue;
+      const sig = ["carousel","Carousel","banner","Banner","focus_pic","focusPic","rotation","轮播"].some(m => has(m, first.vs, first.e)) || hasAdLabel(b, first.vs, first.e) || has("查看完整视频", first.vs, first.e) || has("立即下载", first.vs, first.e);
+      if (!sig) continue;
+      const kids = parse(b, first.vs, first.e);
+      if (!kids) continue;
+      const slides = slideGroup(b, kids, 0);
+      if (!slides || slides.length < 3) continue;
+      const grid = slides.filter(k => find(b, utf8("更新至"), k.vs, k.e) >= 0).length;
+      if (grid >= Math.ceil(slides.length / 2)) continue;
+      const adN = slides.filter(k => hasAdLabel(b, k.vs, k.e) || has("查看完整视频", k.vs, k.e) || has("立即下载", k.vs, k.e)).length;
+      const idHit = ["carousel","Carousel","banner","Banner","focus_pic","focusPic","rotation","轮播"].some(m => has(m, first.vs, first.e));
+      if (!idHit && adN < Math.ceil(slides.length / 2)) continue;
+      return first;
+    }
+    return null;
+  }
   function clean(b, s, e, depth) {
     if (depth > 48 || !has(null, s, e)) return null;
     const fs = parse(b, s, e);
@@ -433,9 +542,13 @@ var $done = function (r) {
     const edits = new Map();
     for (const x of fs) {
       if (x.w !== 2 || x.e - x.vs < 2 || !has(null, x.vs, x.e)) continue;
+      const jl = jsonLeafClean(b, x);
+      if (jl) { edits.set(x, jl); continue; }
       const kids = parse(b, x.vs, x.e);
       if (!kids || !kids.length) continue;
       if (isAdElement(b, x, kids)) { edits.set(x, DROP); continue; }
+      const sc = slideClean(b, x, kids);
+      if (sc) { edits.set(x, sc); continue; }
       if (has("GetTabListRsp", x.vs, x.e)) {
         const t = tabFix(b, x);
         if (t) { edits.set(x, t); continue; }
@@ -466,7 +579,11 @@ var $done = function (r) {
       if (f5) {
         const edits = new Map();
         for (const x of top) if (x.w === 2 && x !== f5 && find(b, AD_FEED, x.vs, x.e) >= 0) edits.set(x, DROP);
-        if (edits.size) return rebuild(b, s, e, top, edits);
+        if (edits.size) {
+          const nb = rebuild(b, s, e, top, edits);
+          indexMarkers(nb, 0, nb.length);
+          return clean(nb, 0, nb.length, 0) || nb;
+        }
       }
     }
     return clean(b, s, e, 0);
