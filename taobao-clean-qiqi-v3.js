@@ -1,4 +1,4 @@
-// Taobao clean v6 (Qiqi, self-written) marker=tb-clean-v20261217-top-recommend-shangou
+// Taobao clean v6 (Qiqi, self-written) marker=tb-clean-v20261217-top-recommend-shangou-bottomconfig
 // Home top tabs: keep only 推荐 + 闪购. Bottom bar: hide 视频.
 // Structured approach: home = data.containers.*.{base,delta}.sections[]
 // (sectionBizCode decides), mine = hierarchy modules, mine feed =
@@ -283,6 +283,11 @@
         });
       }
       return s1 || s2 || s3;
+    }
+    if (/upp\.service\.gateway|ccrc\.fetchconfig|skin\.atmosphere|bentley\.globalconfig/.test(lower)) {
+      var dd2 = (root && root.data && typeof root.data === "object") ? root.data : root;
+      var g1 = cleanBottomTabList(dd2.passParams), g2 = cleanTabBarItems(dd2, 0), g3 = sweepTabs(dd2, 0);
+      return g1 || g2 || g3;
     }
     if (lower.indexOf("wireless.home") >= 0 || lower.indexOf("newface") >= 0) return cleanHome(root);
     if (/mclaren|mytaobao/.test(lower)) return cleanMine(root);
