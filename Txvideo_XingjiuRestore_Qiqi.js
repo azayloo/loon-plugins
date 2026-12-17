@@ -1,17 +1,13 @@
-// txrestore-v20261217-carousel5
-// 腾讯视频净化 七七版: ZenmoFeiShi/Qx Txvideoad.js 原脚本 + Loon 兼容层 + tv23缓存标识清理/禁止缓存/开屏预加载清理
+// 腾讯视频净化 七七版: ZenmoFeiShi/Qx Txvideoad.js 原脚本 + Loon 兼容层
 // 原脚本为 QX 专用: 读 $request/$response.bodyBytes, $done({bodyBytes})
 // Loon binary_body_mode: body 为 Uint8Array, $done({body:Uint8Array}); 不映射则 bodyBytes 为 undefined, 脚本永远空转
 (function ($loonRequest, $loonResponse, $loonDone) {
 var $request = Object.assign({}, $loonRequest, { bodyBytes: $loonRequest.body });
 var $response = typeof $loonResponse === "object" && $loonResponse ? Object.assign({}, $loonResponse, { bodyBytes: $loonResponse.body }) : undefined;
 var $done = function (r) {
-  if (!r) { $loonDone({}); return; }
-  var o = {};
-  if (r.bodyBytes) o.body = new Uint8Array(r.bodyBytes);
-  else if (r.body !== undefined) o.body = r.body;
-  if (r.headers) o.headers = r.headers;
-  $loonDone(o);
+  if (!r) return $loonDone({});
+  if (r.bodyBytes) return $loonDone({ body: new Uint8Array(r.bodyBytes) });
+  return $loonDone(r);
 };
 (() => {
   const TAB_DROP_KEYS = ["smallvideo_entrance", "goods_entrance"];
@@ -19,12 +15,9 @@ var $done = function (r) {
   const TAB_CUT_WHITELIST = "0;2;4";
   const AD_ANY = ["AdResponseInfo", "InnerAdPromotionEventList", "InnerAdCommonPromotionEventActivityList", "LoadingConfig", "PreloadResourceInfo", "AdFeedInfo"];
   const DROP_MODULES = ["user_center_more_function"];
-  const OP_TITLES = ["金币中心","游戏福利","GOODS商城","免费领绿钻","免费领会员","摸鱼免费玩","个性装扮","我的金币","我的游戏","草场地订单","我的资产","免流量领会员","领权益送会员","体育VIP","JUMP卡上新","优惠宽带","更多"];
-  const KEEP_TITLES = ["帮助反馈","帮助与反馈","观看历史","下载","预约","加追","收藏","订单资产","设备","设置","专属客服"];
-  const CAROUSEL_KEEP = ["帮助反馈","帮助与反馈","观看历史","专属客服"];
   const AD_MODULE_IDS = ["outerPaster"];
   const FEED_MODULE_TAGS = ["waterfall_feeds_module_mergeid"];
-  const MARKERS = ["AdFeedInfo", "AdResponseInfo", "InnerAd", "LoadingConfig", "PreloadResourceInfo", "GetTabListRsp", "_ad", "teenager_popup_ctrl"].concat(DROP_MODULES).concat(OP_TITLES).concat(["立即下载","了解详情","广告","查看完整视频","广告创意","carousel","Carousel","banner","Banner","focus_pic","focusPic","focus","rotation","top_recommend","recommend_banner","轮播","ad_label","adLabel","is_ad","isAd","creative_id","creativeId","sponsored","slot_id","slotId","\\u5e7f\\u544a","更多"]);
+  const MARKERS = ["AdFeedInfo", "AdResponseInfo", "InnerAd", "LoadingConfig", "PreloadResourceInfo", "GetTabListRsp", "_ad", "teenager_popup_ctrl"].concat(DROP_MODULES);
   const BLOCK_FUNCS = [
     "/trpc.business_splash.ad_ssp_splash.splashService/GetSplashPreload",
     "/trpc.business_splash.ad_ssp_splash.splashService/GetSplashRealtimePoll",
@@ -43,9 +36,6 @@ var $done = function (r) {
     "/trpc.reward_ad_ssp.reward_judgment.pendant/GetRewardPendant",
     "/trpc.business_feeds.video_ad_ssp_feeds.ServerAdFeedsVideo/GetPersonalCenterAdData"
   ];
-  const CORE_FUNC = /(login|logout|pay|order|playinfo|getvideoinfo|videourl|drm|license|checktime|iaptype)/i;
-  const AD_FUNC_RE = /(ad_ssp|ssp_|slotad|feedad|bannerad|advert|getads|adservice|ad_service|splash|popup|pendant|kandian|reward_ad|personal.*ad|ad.*personal|[_./]ad[_./]|[_./]ads[_./]|creative.*slot|slot.*creative|preload|prefetch)/i;
-  function isAdFunc(f){ return !!f && !CORE_FUNC.test(f) && (BLOCK_FUNCS.indexOf(f)>=0 || AD_FUNC_RE.test(f)); }
   const JCE_TEEN_CONFIG = 89738;
   const JCE_PLAY_TIPS = 126577;
   // 播放器贴片广告(前贴/中插)，body tag2 为广告单列表
@@ -285,25 +275,6 @@ var $done = function (r) {
         if (p + l > e) return null;
         out.push({ f: f, w: w, s: ts, vs: p, e: p + l });
         p += l;
-      } else if (w === 3) {
-        let depth = 1, q = p;
-        while (q < e && depth > 0) {
-          const k2 = rv(b, q, e);
-          if (k2 < 8) return null;
-          q = VP;
-          const w2 = k2 % 8;
-          if (w2 === 3) depth++;
-          else if (w2 === 4) depth--;
-          else if (w2 === 0) { if (rv(b, q, e) < 0) return null; q = VP; }
-          else if (w2 === 1) q += 8;
-          else if (w2 === 5) q += 4;
-          else if (w2 === 2) { const l2 = rv(b, q, e); if (l2 < 0) return null; q = VP + l2; }
-          else return null;
-          if (q > e) return null;
-        }
-        if (depth !== 0) return null;
-        out.push({ f: f, w: 2, s: ts, vs: p, e: q });
-        p = q;
       } else return null;
     }
     return out;
@@ -382,77 +353,7 @@ var $done = function (r) {
     const w = parse(b, k.vs, k.e);
     return !!w && w.some(z => z.f === 2 && z.w === 2 && anyName(b, z.vs, z.e));
   }
-  function hasKeep(b, s, e) {
-    for (const t of KEEP_TITLES) {
-      const nb = utf8(t);
-      for (let p = s; (p = find(b, nb, p, e)) >= 0; p += nb.length) {
-        if (t === "下载" && p >= s + 6 && text(b, p - 6, p) === "立即") continue;
-        return true;
-      }
-    }
-    return false;
-  }
-  const AD_LABEL = utf8("广告");
-  function hasAdLabel(b, s, e) {
-    for (let p = s; (p = find(b, AD_LABEL, p, e)) >= 0; p += AD_LABEL.length) {
-      const prev = p > s ? b[p - 1] : 0, next = p + 6 < e ? b[p + 6] : 0;
-      if (prev >= 6 && prev <= 40) return true;
-      if (prev === 0x22 && (next === 0x22 || next === 0x2e || next === 0xc2)) return true;
-      if ((prev === 0x3a || prev === 0x20) && next === 0x22) return true;
-    }
-    return find(b, utf8("\\u5e7f\\u544a"), s, e) >= 0;
-  }
-  function slideGroup(b, kids, depth) {
-    const byField = {};
-    for (const k of kids) if (k.w === 2) (byField[k.f] = byField[k.f] || []).push(k);
-    let best = null;
-    for (const f in byField) {
-      const g = byField[f];
-      if (g.length >= 2 && g.filter(k => k.e - k.vs > 200).length >= 2 && (!best || g.length > best.length)) best = g;
-    }
-    if (best || depth >= 3) return best;
-    for (const k of kids) {
-      if (k.w !== 2 || k.e - k.vs < 400) continue;
-      const sub = parse(b, k.vs, k.e);
-      if (!sub) continue;
-      const r = slideGroup(b, sub, depth + 1);
-      if (r) return r;
-    }
-    return null;
-  }
-  function isCarouselModule(b, x, kids) {
-    // 任意位置的轮播模块:带轮播标识且含广告 slide,或广告 slide 过半,整模块删
-    const size = x.e - x.vs;
-    if (size < 600 || size > 4194304) return false;
-    if (find(b, utf8("重磅热播"), x.vs, x.e) >= 0) return false;
-    if (CAROUSEL_KEEP.some(t => find(b, utf8(t), x.vs, x.e) >= 0)) return false;
-    const idHit = ["carousel","Carousel","banner","Banner","focus_pic","focusPic","rotation","top_recommend","recommend_banner","轮播"].some(m => has(m, x.vs, x.e));
-    const slides = slideGroup(b, kids, 0);
-    if (!slides) return idHit && hasAdLabel(b, x.vs, x.e);
-    const gridCards = slides.filter(k => find(b, utf8("更新至"), k.vs, k.e) >= 0).length;
-    if (gridCards >= Math.ceil(slides.length / 2)) return false;
-    const adSlides = slides.filter(k => hasAdLabel(b, k.vs, k.e)).length;
-    const vidSlides = slides.filter(k => has("查看完整视频", k.vs, k.e)).length;
-    if (idHit && (adSlides > 0 || vidSlides > 0)) return true;
-    if (adSlides >= Math.ceil(slides.length / 2)) return true;
-    if (vidSlides >= Math.ceil(slides.length / 2)) return true;
-    // 所有板块顶部/推荐轮播不限五分类:轮播形模块(<=8 张大 slide)只要混 1 张广告
-    // slide 整模块删;瀑布流大模块(slide 多)不整删,靠 slideClean 只删广告卡防过拦
-    if ((adSlides > 0 || vidSlides > 0) && slides.length <= 8 && slides.filter(k => k.e - k.vs > 800).length >= 3) return true;
-    return false;
-  }
-  function isContainer(kids) {
-    const cnt = {};
-    for (const k of kids) { cnt[k.f] = (cnt[k.f] || 0) + 1; if (cnt[k.f] >= 3 && k.w === 2 && k.e - k.vs > 200) return true; }
-    return false;
-  }
   function isAdElement(b, x, kids) {
-    if (x.e - x.vs < 524288 && !isContainer(kids) && has("立即下载", x.vs, x.e) && has("查看完整视频", x.vs, x.e) && find(b, AD_LABEL, x.vs, x.e) >= 0 && !CAROUSEL_KEEP.some(t => find(b, utf8(t), x.vs, x.e) >= 0) && find(b, utf8("重磅热播"), x.vs, x.e) < 0) return true;
-    if (isCarouselModule(b, x, kids)) return true;
-    if (x.e - x.vs < 1048576 && hasAdLabel(b, x.vs, x.e) && !hasKeep(b, x.vs, x.e) && find(b, utf8("重磅热播"), x.vs, x.e) < 0 && !isContainer(kids)) return true;
-    if (x.e - x.vs < 65536 && has("了解详情", x.vs, x.e) && find(b, AD_LABEL, x.vs, x.e) >= 0 && !["帮助反馈","帮助与反馈","观看历史"].some(t => find(b, utf8(t), x.vs, x.e) >= 0) && !isContainer(kids)) return true;
-    if (x.e - x.vs < 524288 && !isContainer(kids) && has("立即下载", x.vs, x.e) && (has("了解详情", x.vs, x.e) || find(b, AD_LABEL, x.vs, x.e) >= 0) && !["帮助反馈","帮助与反馈","观看历史"].some(t => find(b, utf8(t), x.vs, x.e) >= 0)) return true;
-    if (x.e - x.vs < 65536 && OP_TITLES.some(t => has(t, x.vs, x.e)) && !hasKeep(b, x.vs, x.e)) return true;
     for (const k of kids) {
       if (k.w !== 2 || (k.f !== 1 && k.f !== 2 && k.f !== 10)) continue;
       if (k.f === 10 && has("AdFeedInfo", k.vs, k.e) && wrapsAny(b, k)) return true;
@@ -505,128 +406,16 @@ var $done = function (r) {
     const nv = rebuild(b, v.vs, v.e, vf, edits);
     return lenField(x.f, concat([b.subarray(x.vs, v.s), lenField(2, nv), b.subarray(v.e, x.e)]));
   }
-  function jsonAdObj(o) {
-    if (!o || typeof o !== "object" || Array.isArray(o)) return false;
-    const ks = Object.keys(o);
-    const str = JSON.stringify(o);
-    if (ks.some(k => /^(is_?ad|ad_?info|adInfo|advertiser|creative_?id|creativeId|sponsored)$/i.test(k)) && o[ks.find(k => /^(is_?ad|isAd)$/i.test(k))] !== false && o[ks.find(k => /^(is_?ad|isAd)$/i.test(k))] !== 0) return true;
-    const title = o.title || o.name || o.text || "";
-    if (OP_TITLES.indexOf(title) >= 0) return true;
-    if (/(^|["：:])广告(["，,]|$)/.test(str) && /(了解详情|立即下载|点击查看更多|广告创意)/.test(str)) return true;
-    if (o.ad_label === "广告" || o.adLabel === "广告" || o.label === "广告") return true;
-    for (const k in o) if (typeof o[k] === "string" && (o[k] === "广告" || o[k].indexOf("广告·") === 0 || o[k].indexOf("广告.") === 0)) return true;
-    return false;
-  }
-  function jsonCleanVal(o, depth) {
-    if (depth > 24 || !o || typeof o !== "object") return [o, false];
-    let changed = false;
-    if (Array.isArray(o)) {
-      const out = [];
-      for (const v of o) {
-        if (jsonAdObj(v)) { changed = true; continue; }
-        const r = jsonCleanVal(v, depth + 1);
-        if (r[1]) changed = true;
-        out.push(r[0]);
-      }
-      return [out, changed];
-    }
-    const out = {};
-    for (const k in o) {
-      const v = o[k];
-      if (/^(ad_?info|adInfo|advertiser|ad_?label|adLabel)$/i.test(k) && (v === "广告" || (v && typeof v === "object"))) { changed = true; continue; }
-      const r = jsonCleanVal(v, depth + 1);
-      if (r[1]) changed = true;
-      out[k] = r[0];
-    }
-    return [out, changed];
-  }
-  function jsonLeafClean(b, x) {
-    const t = text(b, x.vs, x.e);
-    if (!t) return null;
-    const tt = t.trim();
-    if (tt[0] !== "{" && tt[0] !== "[") return null;
-    let o;
-    try { o = JSON.parse(tt); } catch (err) { return null; }
-    if (jsonAdObj(o)) return DROP;
-    const r = jsonCleanVal(o, 0);
-    if (!r[1]) return null;
-    return lenField(x.f, utf8(JSON.stringify(r[0])));
-  }
-  function slideClean(b, x, kids) {
-    const byField = {};
-    for (const k of kids) if (k.w === 2) (byField[k.f] = byField[k.f] || []).push(k);
-    for (const f in byField) {
-      const slides = byField[f];
-      if (slides.length < 2) continue;
-      const adSlides = slides.filter(k => hasAdLabel(b, k.vs, k.e) && find(b, utf8("更新至"), k.vs, k.e) < 0 && !["帮助反馈","帮助与反馈","观看历史","专属客服"].some(t => find(b, utf8(t), k.vs, k.e) >= 0));
-      if (!adSlides.length) continue;
-      const edits = new Map();
-      for (const k of adSlides) edits.set(k, DROP);
-      const nb = rebuild(b, x.vs, x.e, kids, edits);
-      if (nb) return lenField(x.f, nb);
-    }
-    return null;
-  }
-  let FEED_MODE = true, FUNC_FEED = true;
-  function firstCarouselDrop(b, fs, depth) {
-    // 学爱奇艺删 focus 大屏卡：五分类第一个内容模块若是轮播形（>=3 大 slide）整删，
-    // 不依赖广告标记文字（登录态广告标记可能是标志位/图片，文字判定会漏）
-    if (!FEED_MODE || !FUNC_FEED || depth > 6) return null;
-    const byField = {};
-    for (const x of fs) if (x.w === 2 && x.e - x.vs > 600) (byField[x.f] = byField[x.f] || []).push(x);
-    for (const f in byField) {
-      const mods = byField[f];
-      if (mods.length < 2) continue;
-      const first = mods[0];
-      if (first.e - first.vs > 4194304) continue;
-      if (find(b, utf8("重磅热播"), first.vs, first.e) >= 0) continue;
-      if (["帮助反馈","帮助与反馈","观看历史","专属客服"].some(t => find(b, utf8(t), first.vs, first.e) >= 0)) continue;
-      if (OP_TITLES.some(t => has(t, first.vs, first.e))) continue;
-      const kids = parse(b, first.vs, first.e);
-      if (!kids) continue;
-      const slides = slideGroup(b, kids, 0);
-      if (!slides || slides.length < 3) continue;
-      // 五分类顶部轮播全屏蔽(学爱奇艺):首模块只要是轮播形(>=3 张大 slide、
-      // 非更新至网格、非重磅热播/保留项)整删,不再要求广告 slide 过半——
-      // 实机轮播是内容 slide 混 1 张广告 slide,过半判定必然漏
-      const big = slides.filter(k => k.e - k.vs > 800).length;
-      if (big < 3) continue;
-      const grid = slides.filter(k => find(b, utf8("更新至"), k.vs, k.e) >= 0).length;
-      if (grid >= Math.ceil(slides.length / 2)) continue;
-      return first;
-    }
-    return null;
-  }
   function clean(b, s, e, depth) {
-    if (depth > 48 || (depth > 3 && !has(null, s, e))) return null; // 浅层不设标记门:纯内容顶部轮播无广告标记也要删
+    if (depth > 48 || !has(null, s, e)) return null;
     const fs = parse(b, s, e);
     if (!fs) return null;
     const edits = new Map();
-    const fc = firstCarouselDrop(b, fs, depth);
-    if (fc) edits.set(fc, DROP);
     for (const x of fs) {
-      if (edits.has(x)) continue;
-      if (x.w !== 2 || x.e - x.vs < 2 || (depth > 3 && !has(null, x.vs, x.e))) continue;
-      const jl = jsonLeafClean(b, x);
-      if (jl) { edits.set(x, jl); continue; }
+      if (x.w !== 2 || x.e - x.vs < 2 || !has(null, x.vs, x.e)) continue;
       const kids = parse(b, x.vs, x.e);
       if (!kids || !kids.length) continue;
       if (isAdElement(b, x, kids)) { edits.set(x, DROP); continue; }
-      const sc = slideClean(b, x, kids);
-      if (sc) {
-        // slideClean 只删了广告 slide,不能短路:同一容器里的运营列/广告卡还要继续清
-        // (我的页登录态正是这样漏的:广告卡删了,金币列整列留下)
-        const inner = parse(sc, 0, sc.length);
-        const iv = inner && inner[0];
-        if (iv) {
-          const saveM = MARK, saveA = ALL;
-          indexMarkers(sc, iv.vs, iv.e);
-          const r2 = clean(sc, iv.vs, iv.e, depth + 1);
-          MARK = saveM; ALL = saveA;
-          edits.set(x, r2 ? lenField(x.f, r2) : sc);
-        } else edits.set(x, sc);
-        continue;
-      }
       if (has("GetTabListRsp", x.vs, x.e)) {
         const t = tabFix(b, x);
         if (t) { edits.set(x, t); continue; }
@@ -652,17 +441,18 @@ var $done = function (r) {
         return rebuild(b, s, e, top, edits);
       }
     }
-    FEED_MODE = find(b, PC_PAGE, s, e) < 0;
-    if (!FEED_MODE) {
+    if (find(b, PC_PAGE, s, e) >= 0) {
       const f5 = top.find(x => x.f === 5 && x.w === 2 && find(b, PC_PAGE, x.vs, x.e) >= 0);
       if (f5) {
         const edits = new Map();
         for (const x of top) if (x.w === 2 && x !== f5 && find(b, AD_FEED, x.vs, x.e) >= 0) edits.set(x, DROP);
-        if (edits.size) {
-          const nb = rebuild(b, s, e, top, edits);
-          indexMarkers(nb, 0, nb.length);
-          return clean(nb, 0, nb.length, 0) || nb;
+        // 登录态修复: 删 AdFeed 兄弟模块后不能提前返回, 否则 f5 内的运营列(user_center_more_function)/广告卡漏清, 多杀回填
+        for (const x of top) {
+          if (x.w !== 2 || edits.has(x) || !has(null, x.vs, x.e)) continue;
+          const r = clean(b, x.vs, x.e, 0);
+          if (r) edits.set(x, lenField(x.f, r));
         }
+        if (edits.size) return rebuild(b, s, e, top, edits);
       }
     }
     return clean(b, s, e, 0);
@@ -673,184 +463,46 @@ var $done = function (r) {
     if (total !== u8.length || 16 + hl > total) return null;
     return { hs: 16, he: 16 + hl };
   }
-  const ID_KEYS = ["data_identifier","dataIdentifier","cache_identifier","cacheIdentifier","cache_id","cacheId","etag","eTag","identifier","data_id","dataId","page_identifier","pageIdentifier","navi_identifier","config_identifier","update_identifier","refresh_id","version_id","data_version","page_version","cache_version","navi_version"];
-  function flipByte(out, p) {
-    const c = out[p];
-    if (c >= 0x30 && c <= 0x39) out[p] = 0x30 + ((c - 0x30 + 7) % 10);
-    else if (c >= 0x61 && c <= 0x7a) out[p] = 0x61 + ((c - 0x61 + 7) % 26);
-    else if (c >= 0x41 && c <= 0x5a) out[p] = 0x41 + ((c - 0x41 + 7) % 26);
-    else out[p] = c ^ 1;
-  }
-  function scramble(out, s, e) { for (let p = s; p < e; p++) flipByte(out, p); }
-  const ID_KEY_RE = /(identifier|etag)/i;
-  const ID_KEY_RE2 = /(cache|data|page|navi|config|update|refresh)[_-]?(id|version|key|token)/i;
-  function isIdKey(key) {
-    if (!key || /device|user|uid|token|session|guid/i.test(key)) return false;
-    if (/^(page|tab|channel|category|module|video|content)_?id$/i.test(key)) return false;
-    return ID_KEYS.indexOf(key) >= 0 || ID_KEY_RE.test(key) || ID_KEY_RE2.test(key);
-  }
-  function dropWalk(b, s, e, depth) {
-    // 整条删除缓存标识 map 条目：字段不在，服务端只能全量下发（tv23）
-    if (depth > 14 || e - s < 2) return null;
-    const fs = parse(b, s, e);
-    if (!fs || !fs.length) return null;
-    const edits = new Map();
-    for (const x of fs) {
-      if (x.w !== 2 || x.e - x.vs < 2) continue;
-      const kids = parse(b, x.vs, x.e);
-      if (kids && kids.length) {
-        const k1 = kids.find(z => z.f === 1 && z.w === 2);
-        const hasV = kids.some(z => z.f === 2);
-        if (k1 && hasV && kids.length <= 3) {
-          const key = ascii(b, k1.vs, k1.e);
-          if (isIdKey(key)) { edits.set(x, DROP); continue; }
-        }
-      }
-      const r = dropWalk(b, x.vs, x.e, depth + 1);
-      if (r) edits.set(x, lenField(x.f, r));
-    }
-    return rebuild(b, s, e, fs, edits);
-  }
-  function bustJson(b, out, s, e) {
-    let n = 0;
-    for (const key of ID_KEYS) {
-      const nb = utf8('"' + key + '"');
-      for (let p = s; (p = find(b, nb, p, e)) >= 0; p += nb.length) {
-        let q = p + nb.length;
-        while (q < e && (b[q] === 0x20 || b[q] === 0x3a)) q++;
-        if (b[q] >= 0x30 && b[q] <= 0x39) { let r = q; while (r < e && b[r] >= 0x30 && b[r] <= 0x39) r++; scramble(out, q, r); n++; continue; }
-        if (b[q] !== 0x22) continue;
-        let r = q + 1;
-        while (r < e && b[r] !== 0x22 && r - q <= 512) r++;
-        if (r < e && b[r] === 0x22 && r > q + 1) { scramble(out, q + 1, r); n++; }
-      }
-    }
-    return n;
-  }
-  function scrambleIdStrings(out, s, e) {
-    // 二次冷启动:标识不只在 map/JSON 里,也有 plain protobuf 字符串字段形态。
-    // 找到标识键名后,把其后 64 字节内第一段 >=8 的可打印值整段扰动,
-    // 让服务端认不出旧标识、只能全量下发;键名本身与函数名不动。
-    let n = 0;
-    for (const key of ID_KEYS) {
-      const nb = utf8(key);
-      for (let p = s; (p = find(out, nb, p, e)) >= 0; p += nb.length) {
-        if (p > s) { const pv = out[p - 1]; if ((pv >= 0x30 && pv <= 0x39) || (pv >= 0x41 && pv <= 0x5a) || (pv >= 0x61 && pv <= 0x7a) || pv === 0x5f) continue; }
-        if (p + nb.length < e) { const nv = out[p + nb.length]; if ((nv >= 0x30 && nv <= 0x39) || (nv >= 0x41 && nv <= 0x5a) || (nv >= 0x61 && nv <= 0x7a) || nv === 0x5f) continue; }
-        let q = p + nb.length;
-        const lim = Math.min(e, q + 64);
-        while (q < lim) {
-          const c = out[q];
-          if ((c >= 0x30 && c <= 0x39) || (c >= 0x41 && c <= 0x5a) || (c >= 0x61 && c <= 0x7a) || c === 0x2d || c === 0x5f) {
-            let r = q;
-            while (r < e) { const d = out[r]; if (!((d >= 0x30 && d <= 0x39) || (d >= 0x41 && d <= 0x5a) || (d >= 0x61 && d <= 0x7a) || d === 0x2d || d === 0x5f || d === 0x2e)) break; r++; }
-            if (r - q >= 8) { scramble(out, q, r); n++; }
-            break;
-          }
-          q++;
-        }
-      }
-    }
-    return n;
-  }
-  function frameFunc(u8, hs, he) {
-    const hd = parse(u8, hs, he), fn = hd && hd.find(x => x.f === 7 && x.w === 2);
-    return fn ? ascii(u8, fn.vs, fn.e) : null;
-  }
-  function cleanFrame(u8, s, e) {
-    if (e - s < 16 || u8[s] !== 0x09 || u8[s + 1] !== 0x30) return null;
-    const total = u32(u8, s + 4), hl = (u8[s + 8] << 8) | u8[s + 9];
-    if (total !== e - s || s + 16 + hl > e) return null;
-    const rfunc = frameFunc(u8, s + 16, s + 16 + hl);
-    if (rfunc && CORE_FUNC.test(rfunc)) return null;
-    // 详情/搜索/评论页首模块可能是相关推荐,不整删;只删广告轮播(isCarouselModule)
-    FUNC_FEED = !(rfunc && /(detail|search|comment|danmu|episode)/i.test(rfunc) && !/(feed|home|channel|category|recommend|navi)/i.test(rfunc));
-    if (isAdFunc(rfunc)) { const out = u8.slice(s, s + 16 + hl); put32(out, 4, out.length); return out; }
-    indexMarkers(u8, s + 16 + hl, e);
-    let body = transform(u8, s + 16 + hl, e);
-    if (!body) body = dropWalk(u8, s + 16 + hl, e, 0);
-    else { const nb = dropWalk(body, 0, body.length, 0); if (nb) body = nb; }
-    if (!body) {
-      // 小包/增量包:内容清不动也要扰动标识,逼下一次全量,断本地缓存回填
-      const cp = u8.slice(s, e);
-      if (!scrambleIdStrings(cp, 16 + hl, cp.length) && !bustJson(cp, cp, 16 + hl, cp.length)) return null;
-      put32(cp, 4, cp.length);
-      return cp;
-    }
-    body = body.slice();
-    scrambleIdStrings(body, 0, body.length);
-    bustJson(body, body, 0, body.length);
-    const out = concat([u8.subarray(s, s + 16 + hl), body]);
-    put32(out, 4, out.length);
-    return out;
-  }
   function onTrpcResponse(raw) {
     let u8 = raw, gz = false;
     if (u8[0] === 0x1f && u8[1] === 0x8b) { u8 = gunzip(u8); gz = true; }
     const fr = trpcFrame(u8);
-    if (fr) {
-      const out = cleanFrame(u8, 0, u8.length);
-      return out ? (gz ? gzip(out) : out) : null;
-    }
-    const parts = [];
-    let p = 0, changed = false;
-    while (p + 16 <= u8.length && u8[p] === 0x09 && u8[p + 1] === 0x30) {
-      const total = u32(u8, p + 4);
-      if (total < 16 || p + total > u8.length) break;
-      const c = cleanFrame(u8, p, p + total);
-      parts.push(c || u8.subarray(p, p + total));
-      if (c) changed = true;
-      p += total;
-    }
-    if (p === u8.length && parts.length > 1) return changed ? (gz ? gzip(concat(parts)) : concat(parts)) : null;
-    const jce = onJce(u8);
-    if (jce) return gz ? gzip(jce) : jce;
-    indexMarkers(u8, 0, u8.length);
-    let body = has(null, 0, u8.length) ? transform(u8, 0, u8.length) : null;
-    if (!body) body = dropWalk(u8, 0, u8.length, 0);
-    else { const nb = dropWalk(body, 0, body.length, 0); if (nb) body = nb; }
-    if (!body) {
-      const cp = u8.slice();
-      if (!scrambleIdStrings(cp, 0, cp.length) && !bustJson(cp, cp, 0, cp.length)) return null;
-      return gz ? gzip(cp) : cp;
-    }
-    body = body.slice();
-    scrambleIdStrings(body, 0, body.length);
-    bustJson(body, body, 0, body.length);
-    return gz ? gzip(body) : body;
+    if (!fr) return null;
+    indexMarkers(u8, fr.he, u8.length);
+    const body = transform(u8, fr.he, u8.length);
+    if (!body) return null;
+    const out = concat([u8.subarray(0, fr.he), body]);
+    put32(out, 4, out.length);
+    return gz ? gzip(out) : out;
   }
   function onTrpcRequest(raw) {
     let u8 = raw, gz = false;
     if (u8[0] === 0x1f && u8[1] === 0x8b) { u8 = gunzip(u8); gz = true; }
     const fr = trpcFrame(u8);
-    if (!fr) {
-      const parts = [];
-      let p = 0, changed = false;
-      while (p + 16 <= u8.length && u8[p] === 0x09 && u8[p + 1] === 0x30) {
-        const total = u32(u8, p + 4);
-        if (total < 16 || p + total > u8.length) break;
-        const c = onTrpcRequest(u8.slice(p, p + total));
-        parts.push(c || u8.subarray(p, p + total));
-        if (c) changed = true;
-        p += total;
+    if (!fr) return null;
+    const hd = parse(u8, fr.hs, fr.he), fn = hd && hd.find(x => x.f === 7 && x.w === 2);
+    const func = fn ? ascii(u8, fn.vs, fn.e) : null;
+    if (func && /\/getNaviPage$/.test(func) && find(u8, utf8("page_id"), fr.he, u8.length) >= 0 && (find(u8, utf8("bottom"), fr.he, u8.length) >= 0 || find(u8, utf8("personal_center"), fr.he, u8.length) >= 0)) {
+      const key = utf8("data_identifier"), kp = find(u8, key, fr.he, u8.length);
+      if (kp >= 0) {
+        const out = u8.slice();
+        let p = kp + key.length;
+        while (p < out.length && (out[p] < 48 || out[p] > 57)) p++;
+        const s = p;
+        while (p < out.length && out[p] >= 48 && out[p] <= 57) p++;
+        if (p > s) {
+          const id = utf8(("0000000000000000000" + Date.now()).slice(-(p - s)));
+          if (id.length === p - s) {
+            out.set(id, s);
+            return gz ? gzip(out) : out;
+          }
+        }
       }
-      if (p === u8.length && parts.length > 1 && changed) return gz ? gzip(concat(parts)) : concat(parts);
-      return null;
     }
-    const func = frameFunc(u8, fr.hs, fr.he);
-    if (!func) return null;
-    if (isAdFunc(func)) {
-      const nb = utf8(func.slice(func.lastIndexOf("/") + 1)), out = u8.slice();
-      for (let p = fr.hs; (p = find(out, nb, p, fr.he)) >= 0; p += nb.length) out[p] = out[p] === 0x58 ? 0x59 : 0x58;
-      return gz ? gzip(out) : out;
-    }
-    if (CORE_FUNC.test(func)) return null;
-    const dropped = dropWalk(u8, fr.he, u8.length, 0);
-    const base = dropped ? concat([u8.subarray(0, fr.he), dropped]) : u8.slice();
-    if (dropped) put32(base, 4, base.length);
-    const n = bustJson(base, base, fr.he, base.length) + scrambleIdStrings(base, fr.he, base.length);
-    if (!dropped && !n) return null;
-    return gz ? gzip(base) : base;
+    if (!func || BLOCK_FUNCS.indexOf(func) < 0) return null;
+    const nb = utf8(func.slice(func.lastIndexOf("/") + 1)), out = u8.slice();
+    for (let p = fr.hs; (p = find(out, nb, p, fr.he)) >= 0; p += nb.length) out[p] = out[p] === 0x58 ? 0x59 : 0x58;
+    return gz ? gzip(out) : out;
   }
 
   function jHead(b, p) {
@@ -1013,20 +665,18 @@ var $done = function (r) {
     return jRebuild(b, s, e, fs, edits);
   }
   function fixSplash(b, s, e) {
-    try {
-      const fs = jFields(b, s, e), edits = new Map();
-      for (const x of fs) if (x.t === 9) edits.set(x, concat([new Uint8Array(jHeadEnc(x.tag, 9)), jIntEnc(0, 0)]));
-      const r = jRebuild(b, s, e, fs, edits);
-      if (r) return r;
-    } catch (err) {}
-    return new Uint8Array([0x0b]);
+    if (find(b, utf8("ad_splash"), s, e) < 0 && find(b, utf8("SpaServerData"), s, e) < 0) return null;
+    const fs = jFields(b, s, e), edits = new Map();
+    for (const x of fs) {
+      if ((x.tag === 2 || x.tag === 3 || x.tag === 4) && x.t === 9 && jInt(b, x.vs) > 0) edits.set(x, concat([new Uint8Array(jHeadEnc(x.tag, 9)), jIntEnc(0, 0)]));
+    }
+    return edits.size ? jRebuild(b, s, e, fs, edits) : null;
   }
   function onJce(raw) {
     const b = raw, n = b.length;
     if (n < 100 || b[0] !== 0x13 || u32(b, 1) !== n || b[n - 1] !== 0x03) return null;
     const cmd = (b[8] << 16) | (b[9] << 8) | b[10];
-    let fix = cmd === JCE_TEEN_CONFIG ? fixTeenConfig : cmd === JCE_PLAY_TIPS ? fixPlayTips : JCE_ROLL_ADS.indexOf(cmd) >= 0 ? fixRollAds : cmd === JCE_PAUSE_AD ? fixPauseAd : cmd === JCE_SPLASH ? fixSplash : null;
-    if (!fix && (find(b, utf8("splash"), 0, n) >= 0 || find(b, utf8("preload"), 0, n) >= 0 || find(b, utf8("预加载"), 0, n) >= 0)) fix = fixSplash;
+    const fix = cmd === JCE_TEEN_CONFIG ? fixTeenConfig : cmd === JCE_PLAY_TIPS ? fixPlayTips : JCE_ROLL_ADS.indexOf(cmd) >= 0 ? fixRollAds : cmd === JCE_PAUSE_AD ? fixPauseAd : cmd === JCE_SPLASH ? fixSplash : null;
     if (!fix) return null;
     const gz = find(b, new Uint8Array([0x1f, 0x8b, 0x08]), 60, Math.min(n, 140));
     if (gz < 4) return null;
@@ -1123,71 +773,30 @@ var $done = function (r) {
     return gz ? gzip(out) : out;
   }
 
-  function reqHeaders() {
-    const h = Object.assign({}, $request.headers || {});
-    let ch = false;
-    for (const k of Object.keys(h)) if (/^(if-none-match|if-modified-since|if-match|if-unmodified-since)$/i.test(k)) { delete h[k]; ch = true; }
-    if (h["Cache-Control"] !== "no-cache") { h["Cache-Control"] = "no-cache"; ch = true; }
-    if (h["Pragma"] !== "no-cache") { h["Pragma"] = "no-cache"; ch = true; }
-    return ch ? h : null;
-  }
-  function respHeaders() {
-    const h = Object.assign({}, ($response && $response.headers) || {});
-    for (const k of Object.keys(h)) if (/^(etag|last-modified|age)$/i.test(k)) delete h[k];
-    h["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0";
-    h["Pragma"] = "no-cache";
-    h["Expires"] = "0";
-    return h;
-  }
   function main() {
     const url = $request.url || "", host = (url.split("/")[2] || "").split(":")[0];
     const isResp = typeof $response !== "undefined" && $response !== null;
     try {
       if (!isResp) {
-        const b = toU8($request.bodyBytes);
-        let r = b && b.length ? onTrpcRequest(b) : null;
-        if (!r && b && b.length && host !== "rdelivery.qq.com" && !trpcFrame(b)) {
-          const cp = b.slice();
-          if (scrambleIdStrings(cp, 0, cp.length) + bustJson(cp, cp, 0, cp.length)) r = cp;
-        }
-        const rh = reqHeaders();
-        const o = {};
-        if (r) o.bodyBytes = toBuf(r);
-        if (rh) o.headers = rh;
-        $done(o);
+        const b = host === "i.video.qq.com" ? toU8($request.bodyBytes) : null;
+        const r = b && b.length ? onTrpcRequest(b) : null;
+        $done(r ? { bodyBytes: toBuf(r) } : {});
         return;
       }
       if (host === "rdelivery.qq.com") {
         const s = typeof $response.body === "string" ? $response.body : "";
-        let o = null;
-        try {
-          const j = JSON.parse(s);
-          let ch = false;
-          const walk = v => {
-            if (!v || typeof v !== "object") return;
-            for (const k in v) {
-              if (k === "tab_gray" && v[k] === true) { v[k] = false; ch = true; }
-              else if (/(^|_)(ad|ads|splash|popup|banner|carousel|promotion|promo|pendant|kandian|reward|creative|slot)(_|$)/i.test(k) && (v[k] === true || v[k] === 1 || v[k] === "1")) { v[k] = typeof v[k] === "boolean" ? false : 0; ch = true; }
-              else if (/(cache|preload|prefetch)/i.test(k) && !/(download|offline)/i.test(k) && (v[k] === true || v[k] === 1 || v[k] === "1")) { v[k] = typeof v[k] === "boolean" ? false : 0; ch = true; }
-              else walk(v[k]);
-            }
-          };
-          walk(j);
-          if (ch) o = JSON.stringify(j);
-        } catch (err) {
-          o = /"tab_gray"\s*:\s*true/.test(s) ? s.replace(/("tab_gray"\s*:\s*)true/, "$1false") : null;
-        }
-        $done(o ? { body: o, headers: respHeaders() } : { headers: respHeaders() });
+        const o = /"tab_gray"\s*:\s*true/.test(s) ? s.replace(/("tab_gray"\s*:\s*)true/, "$1false") : null;
+        $done(o ? { body: o } : {});
         return;
       }
       const b = toU8($response.bodyBytes);
       let r = null;
       if (b && b.length) {
-        if (host === "i.video.qq.com" || host === "api6.poll.video.qq.com") r = onTrpcResponse(b);
+        if (host === "i.video.qq.com") r = onTrpcResponse(b);
         else if (host === "iacc.qq.com") r = onJce(b);
-        else if (host === "config.ab.qq.com") r = onAbConfig(b) || onTrpcResponse(b);
+        else if (host === "config.ab.qq.com" && url.split("?")[0].endsWith("/tab/GetTabRemoteConfig")) r = onAbConfig(b);
       }
-      $done(r ? { bodyBytes: toBuf(r), headers: respHeaders() } : { headers: respHeaders() });
+      $done(r ? { bodyBytes: toBuf(r) } : {});
     } catch (e) {
       console.log("txvideo-ad-clean: " + e);
       $done({});
