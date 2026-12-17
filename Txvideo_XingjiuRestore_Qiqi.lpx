@@ -29,20 +29,21 @@ DOMAIN-SUFFIX,mdt.qq.com,REJECT
 DOMAIN,adsrich.qq.com,REJECT
 DOMAIN,dp3.qq.com,REJECT
 DOMAIN,mazu.m.qq.com,REJECT
+DOMAIN,api6.poll.video.qq.com,REJECT
 
 [Script]
-request if ${url} ~= /^https?:\/\/i\.video\.qq\.com\/(?:\?.*)?$/ then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@507c212b056e3a76354e06ee337b17dcdf5b3efb/Txvideo_XingjiuRestore_Qiqi.js") with requires_body=true, binary_body_mode=true, tag="腾讯视频还原·请求"
-response if ${url} ~= /^https?:\/\/i\.video\.qq\.com\/(?:\?.*)?$/ then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@507c212b056e3a76354e06ee337b17dcdf5b3efb/Txvideo_XingjiuRestore_Qiqi.js") with requires_body=true, binary_body_mode=true, tag="腾讯视频还原·播放"
-response if ${url} ~= /^https?:\/\/iacc\.qq\.com\/(?:\?.*)?$/ then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@507c212b056e3a76354e06ee337b17dcdf5b3efb/Txvideo_XingjiuRestore_Qiqi.js") with requires_body=true, binary_body_mode=true, tag="腾讯视频还原·开屏"
-response if ${url} ~= /^https?:\/\/config\.ab\.qq\.com\// then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@507c212b056e3a76354e06ee337b17dcdf5b3efb/Txvideo_XingjiuRestore_Qiqi.js") with requires_body=true, binary_body_mode=true, tag="腾讯视频还原·Tab"
-response if ${url} ~= /^https:\/\/rdelivery\.qq\.com\// then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@507c212b056e3a76354e06ee337b17dcdf5b3efb/Txvideo_XingjiuRestore_Qiqi.js") with requires_body=true, tag="腾讯视频还原·配置"
+request if ${url} ~= /^https?:\/\/i\.video\.qq\.com\/(?:\?.*)?$/ then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@637a0344e78d85028086afe0442474c04b0e6d2b/Txvideo_XingjiuRestore_Qiqi.js") with requires_body=true, binary_body_mode=true, tag="腾讯视频还原·请求"
+response if ${url} ~= /^https?:\/\/i\.video\.qq\.com\/(?:\?.*)?$/ then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@637a0344e78d85028086afe0442474c04b0e6d2b/Txvideo_XingjiuRestore_Qiqi.js") with requires_body=true, binary_body_mode=true, tag="腾讯视频还原·播放"
+response if ${url} ~= /^https?:\/\/iacc\.qq\.com\/(?:\?.*)?$/ then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@637a0344e78d85028086afe0442474c04b0e6d2b/Txvideo_XingjiuRestore_Qiqi.js") with requires_body=true, binary_body_mode=true, tag="腾讯视频还原·开屏"
+response if ${url} ~= /^https?:\/\/config\.ab\.qq\.com\// then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@637a0344e78d85028086afe0442474c04b0e6d2b/Txvideo_XingjiuRestore_Qiqi.js") with requires_body=true, binary_body_mode=true, tag="腾讯视频还原·Tab"
+response if ${url} ~= /^https:\/\/rdelivery\.qq\.com\// then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@637a0344e78d85028086afe0442474c04b0e6d2b/Txvideo_XingjiuRestore_Qiqi.js") with requires_body=true, tag="腾讯视频还原·配置"
 
-request if ${url} ~= /^https?:\/\/api6\.poll\.video\.qq\.com\/(?:\?.*)?$/ then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@507c212b056e3a76354e06ee337b17dcdf5b3efb/Txvideo_XingjiuRestore_Qiqi.js") with requires_body=true, binary_body_mode=true, tag="腾讯视频还原·轮询请求"
-response if ${url} ~= /^https?:\/\/api6\.poll\.video\.qq\.com\/(?:\?.*)?$/ then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@507c212b056e3a76354e06ee337b17dcdf5b3efb/Txvideo_XingjiuRestore_Qiqi.js") with requires_body=true, binary_body_mode=true, tag="腾讯视频还原·轮询响应"
+request if ${url} ~= /^https?:\/\/api6\.poll\.video\.qq\.com\/(?:\?.*)?$/ then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@637a0344e78d85028086afe0442474c04b0e6d2b/Txvideo_XingjiuRestore_Qiqi.js") with requires_body=true, binary_body_mode=true, tag="腾讯视频还原·轮询请求"
+response if ${url} ~= /^https?:\/\/api6\.poll\.video\.qq\.com\/(?:\?.*)?$/ then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@637a0344e78d85028086afe0442474c04b0e6d2b/Txvideo_XingjiuRestore_Qiqi.js") with requires_body=true, binary_body_mode=true, tag="腾讯视频还原·轮询响应"
 
-request if ${url} ~= /^https?:\/\/iacc\.qq\.com\// then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@507c212b056e3a76354e06ee337b17dcdf5b3efb/Txvideo_XingjiuRestore_Qiqi.js") with requires_body=true, binary_body_mode=true, tag="腾讯视频还原·开屏请求"
-request if ${url} ~= /^https?:\/\/config\.ab\.qq\.com\// then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@507c212b056e3a76354e06ee337b17dcdf5b3efb/Txvideo_XingjiuRestore_Qiqi.js") with requires_body=true, binary_body_mode=true, tag="腾讯视频还原·配置请求"
-request if ${url} ~= /^https:\/\/rdelivery\.qq\.com\// then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@507c212b056e3a76354e06ee337b17dcdf5b3efb/Txvideo_XingjiuRestore_Qiqi.js") with requires_body=true, tag="腾讯视频还原·下发请求"
+request if ${url} ~= /^https?:\/\/iacc\.qq\.com\// then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@637a0344e78d85028086afe0442474c04b0e6d2b/Txvideo_XingjiuRestore_Qiqi.js") with requires_body=true, binary_body_mode=true, tag="腾讯视频还原·开屏请求"
+request if ${url} ~= /^https?:\/\/config\.ab\.qq\.com\// then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@637a0344e78d85028086afe0442474c04b0e6d2b/Txvideo_XingjiuRestore_Qiqi.js") with requires_body=true, binary_body_mode=true, tag="腾讯视频还原·配置请求"
+request if ${url} ~= /^https:\/\/rdelivery\.qq\.com\// then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@637a0344e78d85028086afe0442474c04b0e6d2b/Txvideo_XingjiuRestore_Qiqi.js") with requires_body=true, tag="腾讯视频还原·下发请求"
 
 [MITM]
 hostname = i.video.qq.com, iacc.qq.com, config.ab.qq.com, rdelivery.qq.com, api6.poll.video.qq.com
