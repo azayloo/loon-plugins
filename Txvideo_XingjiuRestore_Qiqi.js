@@ -1,3 +1,14 @@
+// 腾讯视频净化 七七版: ZenmoFeiShi/Qx Txvideoad.js 原脚本 + Loon 兼容层
+// 原脚本为 QX 专用: 读 $request/$response.bodyBytes, $done({bodyBytes})
+// Loon binary_body_mode: body 为 Uint8Array, $done({body:Uint8Array}); 不映射则 bodyBytes 为 undefined, 脚本永远空转
+(function ($loonRequest, $loonResponse, $loonDone) {
+var $request = Object.assign({}, $loonRequest, { bodyBytes: $loonRequest.body });
+var $response = typeof $loonResponse === "object" && $loonResponse ? Object.assign({}, $loonResponse, { bodyBytes: $loonResponse.body }) : undefined;
+var $done = function (r) {
+  if (!r) return $loonDone({});
+  if (r.bodyBytes) return $loonDone({ body: new Uint8Array(r.bodyBytes) });
+  return $loonDone(r);
+};
 (() => {
   const TAB_DROP_KEYS = ["smallvideo_entrance", "goods_entrance"];
   const TAB_DROP_TITLES = ["短剧", "好物"];
@@ -787,3 +798,5 @@
   }
   main();
 })();
+
+})($request, typeof $response === "undefined" ? undefined : $response, $done);
