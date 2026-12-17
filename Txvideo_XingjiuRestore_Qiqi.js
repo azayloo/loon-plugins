@@ -1,4 +1,4 @@
-// txrestore-v20261217-cachemerge-promocard-quictabconfig-carouseldrop
+// txrestore-v20261217-cachemerge-promocard-quictabconfig-carouseldrop-allchannels
 // 腾讯视频净化 七七版: ZenmoFeiShi/Qx Txvideoad.js 原脚本 + Loon 兼容层 + tv23缓存标识清理/禁止缓存/开屏预加载清理
 // 原脚本为 QX 专用: 读 $request/$response.bodyBytes, $done({bodyBytes})
 // Loon binary_body_mode: body 为 Uint8Array, $done({body:Uint8Array}); 不映射则 bodyBytes 为 undefined, 脚本永远空转
@@ -19,7 +19,7 @@ var $done = function (r) {
   const TAB_CUT_WHITELIST = "0;2;4";
   const AD_ANY = ["AdResponseInfo", "InnerAdPromotionEventList", "InnerAdCommonPromotionEventActivityList", "LoadingConfig", "PreloadResourceInfo", "AdFeedInfo"];
   const DROP_MODULES = ["user_center_more_function", "user_center_ad_middle", "carousel_focus"];
-  const OP_TITLES = ["金币中心","游戏福利","GOODS商城","免费领绿钻","免费领会员","摸鱼免费玩","个性装扮","我的金币","我的游戏","草场地订单","我的资产","免流量领会员","领权益送会员","体育VIP","JUMP卡上新","优惠宽带"];
+  const OP_TITLES = ["金币中心","游戏福利","GOODS商城","免费领绿钻","免费领会员","摸鱼免费玩","个性装扮","我的金币","我的游戏","草场地订单","我的资产","免流量领会员","领权益送会员","体育VIP","JUMP卡上新","优惠宽带","荣耀中心","爱玩有礼","福利中心","卡牌中心","草场地","小说频道","小卡商城","游戏中心","任务中心","会员福利","抽奖中心"];
   const KEEP_TITLES = ["帮助反馈","帮助与反馈","观看历史","下载","预约","加追","收藏","订单资产","设备","设置","专属客服"];
   const AD_MODULE_IDS = ["outerPaster"];
   const FEED_MODULE_TAGS = ["waterfall_feeds_module_mergeid"];
@@ -41,11 +41,14 @@ var $done = function (r) {
     "/trpc.video_pay_ffgn.vipcenter.VCUpgradeDialogService/getUpgradeDialogData",
     "/trpc.activity.memberExperience.ActivityTcp/getHomeGrowPopupUrl",
     "/trpc.reward_ad_ssp.reward_judgment.pendant/GetRewardPendant",
-    "/trpc.business_feeds.video_ad_ssp_feeds.ServerAdFeedsVideo/GetPersonalCenterAdData"
+    "/trpc.business_feeds.video_ad_ssp_feeds.ServerAdFeedsVideo/GetPersonalCenterAdData",
+    "/trpc.promotion.adapter.adapter/GetFloatActivity",
+    "/trpc.promotion.adapter.adapter/GetPromotionGlobalConfig",
+    "/trpc.iwan.valueattribution.ValueAttribution/AttributionReport"
   ];
   const CORE_FUNC = /(login|logout|pay|order|playinfo|getvideoinfo|videourl|drm|license|checktime|iaptype)/i;
-  const AD_FUNC_RE = /(ad_ssp|ssp_|slotad|feedad|bannerad|advert|getads|adservice|ad_service|splash|popup|pendant|kandian|reward_ad|personal.*ad|ad.*personal|[_./]ad[_./]|[_./]ads[_./]|creative.*slot|slot.*creative)/i;
-  function isAdFunc(f){ return !!f && !CORE_FUNC.test(f) && (BLOCK_FUNCS.indexOf(f)>=0 || AD_FUNC_RE.test(f)); }
+  const AD_FUNC_RE = /(ad_ssp|ssp_|slotad|feedad|bannerad|advert|getads|adservice|ad_service|splash|popup|pendant|kandian|reward_ad|personal.*ad|ad.*personal|[_./]ad[_./]|[_./]ads[_./]|creative.*slot|slot.*creative|float.*activity|promotion|iwan|welfare)/i;
+  function isAdFunc(f){ if(!f) return false; const g=f.replace(/J$/,""); return !CORE_FUNC.test(g) && (BLOCK_FUNCS.indexOf(g)>=0 || AD_FUNC_RE.test(g)); }
   const JCE_TEEN_CONFIG = 89738;
   const JCE_PLAY_TIPS = 126577;
   // 播放器贴片广告(前贴/中插)，body tag2 为广告单列表
@@ -915,6 +918,30 @@ var $done = function (r) {
     if (!cur || cur.value !== want) { o.data[SIMPLE_KEY] = { value: want, condition_id: 0, exp_data: null, key: SIMPLE_KEY }; ch = true; }
     return ch ? utf8(JSON.stringify(o)) : null;
   }
+  function onPbJson(b) {
+    const s = text(b, 0, b.length);
+    if (!s || s[0] !== "{") return null;
+    let o; try { o = JSON.parse(s); } catch (x) { return null; }
+    let ch = false;
+    const badType = /notice|benefit|feeds|mall|goods|lottery|coupon|welfare|promo/i;
+    const walk = v => {
+      if (Array.isArray(v)) {
+        for (let i = v.length - 1; i >= 0; i--) {
+          const x = v[i];
+          if (x && typeof x === "object" && typeof x.type === "string" && badType.test(x.type)) { v.splice(i, 1); ch = true; }
+          else walk(x);
+        }
+      } else if (v && typeof v === "object") {
+        for (const k of Object.keys(v)) {
+          if (OP_TITLES.indexOf(k) >= 0) { delete v[k]; ch = true; }
+          else walk(v[k]);
+        }
+      }
+    };
+    walk(o);
+    if (o.data && Array.isArray(o.data.CardList)) { o.data.CardList = o.data.CardList.filter(c => !(c && badType.test(c.type || ""))); ch = true; }
+    return ch ? utf8(JSON.stringify(o)) : null;
+  }
   function reqHeaders() {
     const h = Object.assign({}, $request.headers || {});
     let ch = false;
@@ -973,6 +1000,7 @@ var $done = function (r) {
       if (b && b.length) {
         if (host === "i.video.qq.com" || host === "api6.poll.video.qq.com") r = onTrpcResponse(b);
         else if (host === "iacc.qq.com") r = onJce(b);
+        else if (host === "pbaccess.video.qq.com") r = onPbJson(b);
         else if ((host === "config.ab.qq.com" || host === "tab.video.qq.com") && /\/tab\/(GetTabRemoteConfig|GetTabToggle)$/.test(url.split("?")[0])) r = onTabJson(b) || onAbConfig(b);
       }
       $done(r ? { bodyBytes: toBuf(r), headers: respHeaders() } : { headers: respHeaders() });
