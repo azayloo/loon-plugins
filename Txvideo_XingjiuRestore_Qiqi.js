@@ -1,4 +1,4 @@
-// txrestore-v20261217-cold2
+// txrestore-v20261217-cold3
 // 腾讯视频净化 七七版: ZenmoFeiShi/Qx Txvideoad.js 原脚本 + Loon 兼容层 + tv23缓存标识清理/禁止缓存/开屏预加载清理
 // 原脚本为 QX 专用: 读 $request/$response.bodyBytes, $done({bodyBytes})
 // Loon binary_body_mode: body 为 Uint8Array, $done({body:Uint8Array}); 不映射则 bodyBytes 为 undefined, 脚本永远空转
@@ -43,7 +43,7 @@ var $done = function (r) {
     "/trpc.business_feeds.video_ad_ssp_feeds.ServerAdFeedsVideo/GetPersonalCenterAdData"
   ];
   const CORE_FUNC = /(login|logout|pay|order|playinfo|getvideoinfo|videourl|drm|license|checktime|iaptype)/i;
-  const AD_FUNC_RE = /(ad_ssp|ssp_|slotad|feedad|bannerad|advert|getads|adservice|ad_service|splash|popup|pendant|kandian|reward_ad|personal.*ad|ad.*personal|[_./]ad[_./]|[_./]ads[_./]|creative.*slot|slot.*creative)/i;
+  const AD_FUNC_RE = /(ad_ssp|ssp_|slotad|feedad|bannerad|advert|getads|adservice|ad_service|splash|popup|pendant|kandian|reward_ad|personal.*ad|ad.*personal|[_./]ad[_./]|[_./]ads[_./]|creative.*slot|slot.*creative|preload|prefetch)/i;
   function isAdFunc(f){ return !!f && !CORE_FUNC.test(f) && (BLOCK_FUNCS.indexOf(f)>=0 || AD_FUNC_RE.test(f)); }
   const JCE_TEEN_CONFIG = 89738;
   const JCE_PLAY_TIPS = 126577;
