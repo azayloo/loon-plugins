@@ -1,4 +1,4 @@
-// Taobao clean v6 (Qiqi, self-written) marker=tb-clean-v20261217-top-recommend-shangou-bottomconfig
+// Taobao clean v6 (Qiqi, self-written) marker=tb-clean-v20261217-top-recommend-shangou-bottomcompromise
 // Home top tabs: keep only 推荐 + 闪购. Bottom bar: hide 视频.
 // Structured approach: home = data.containers.*.{base,delta}.sections[]
 // (sectionBizCode decides), mine = hierarchy modules, mine feed =
@@ -71,6 +71,12 @@
     if (!next || !Object.keys(next).length) return false;
     sec.content.tabs = next; return true;
   }
+  // bottom video tab ids seen in capture 91: skin tabbarImagesURL_community,
+  // redpoint bottomTabType=video, tab2 = guangguang. "we" (messages) is kept.
+  function isVideoTabItem(it) {
+    var t = textOf(it, 300);
+    return t.indexOf("视频") >= 0 || /guangguang|community|tab2|shipin|tab[_-]?video|(^|[\s\/_-])video([\s\/_-]|$)/i.test(t);
+  }
   function cleanBottomTabList(holder) {
     // passParams["tabbar#list"] may be JSON string or array
     var changed = false;
@@ -81,10 +87,7 @@
       if (typeof v === "string" && v.length > 2) { try { arr = JSON.parse(v); wasStr = true; } catch (e) {} }
       else if (Array.isArray(v)) arr = v;
       if (!Array.isArray(arr)) return;
-      var kept = arr.filter(function (it) {
-        var t = textOf(it, 300);
-        return t.indexOf("视频") < 0 && !/guangguang|tab[_-]?video|"video"/i.test(t);
-      });
+      var kept = arr.filter(function (it) { return !isVideoTabItem(it); });
       if (kept.length !== arr.length) { holder[k] = wasStr ? JSON.stringify(kept) : kept; changed = true; }
     });
     return changed;
@@ -96,10 +99,7 @@
     Object.keys(node).forEach(function (k) {
       var v = node[k];
       if (k === "tabBar" && v && typeof v === "object" && v.item && typeof v.item === "object" && !Array.isArray(v.item)) {
-        var next = reindex(v.item, function (it) {
-          var t = textOf(it, 300);
-          return t.indexOf("视频") < 0 && !/guangguang|tab[_-]?video|"video"/i.test(t);
-        });
+        var next = reindex(v.item, function (it) { return !isVideoTabItem(it); });
         if (next) { v.item = next; changed = true; }
       } else if (v && typeof v === "object") {
         if (cleanTabBarItems(v, depth + 1)) changed = true;
@@ -117,8 +117,8 @@
         var kept = node.filter(isKeepTopTab);
         if (kept.length && kept.length < node.length) { node.length = 0; kept.forEach(function(x){node.push(x);}); return true; }
       }
-      if (node.length > 2 && node.length <= 8 && txt.length < 1200 && txt.indexOf("视频") >= 0 && txt.indexOf("首页") >= 0 && txt.indexOf("购物车") >= 0) {
-        var k2 = node.filter(function(x){ return textOf(x,120).indexOf("视频") < 0; });
+      if (node.length > 2 && node.length <= 8 && txt.length < 1200 && (txt.indexOf("视频") >= 0 || /community|guangguang|tab2|shipin|(^|[\s|])video([\s|]|$)/i.test(txt)) && txt.indexOf("首页") >= 0 && txt.indexOf("购物车") >= 0) {
+        var k2 = node.filter(function(x){ return !isVideoTabItem(x); });
         if (k2.length < node.length) { node.length = 0; k2.forEach(function(x){node.push(x);}); return true; }
       }
       node.forEach(function(x){ if (sweepTabs(x, depth+1)) changed = true; });
@@ -268,6 +268,25 @@
     });
     return changed;
   }
+  // generic config sweep (orange/zconfig payloads are not in capture 91):
+  // only exact tabbar keys / video-tab switches, nothing else touched.
+  function deepTabSweep(node, depth) {
+    if (!node || depth > 12 || typeof node !== "object") return false;
+    var changed = false;
+    if (Array.isArray(node)) {
+      node.forEach(function (x) { if (deepTabSweep(x, depth + 1)) changed = true; });
+      return changed;
+    }
+    Object.keys(node).forEach(function (k) {
+      var v = node[k];
+      if (k === "tabbar#list" && v != null) {
+        if (cleanBottomTabList(node)) changed = true;
+      } else if (k === "bottomTabType" && v === "video") { node[k] = ""; changed = true; }
+      else if (k === "displayVideoIcon" && v !== "false") { node[k] = "false"; changed = true; }
+      else if (v && typeof v === "object" && deepTabSweep(v, depth + 1)) changed = true;
+    });
+    return changed;
+  }
   function handler(root) {
     if (lower.indexOf("relationrecommend") >= 0) {
       var c1 = cleanRelation(root), c2 = cleanHome(root);
@@ -279,21 +298,48 @@
       if (dd.value && typeof dd.value === "object") {
         Object.keys(dd.value).forEach(function (k) {
           var t = textOf(dd.value[k], 400);
-          if (/guangguang|tab[_-]?video/.test(t) || t.indexOf("视频") >= 0) { delete dd.value[k]; s3 = true; }
+          if (isVideoTabItem(dd.value[k])) { delete dd.value[k]; s3 = true; }
         });
       }
       return s1 || s2 || s3;
     }
-    if (/upp\.service\.gateway|ccrc\.fetchconfig|skin\.atmosphere|bentley\.globalconfig/.test(lower)) {
+    if (/skin\.atmosphere/.test(lower)) {
+      // capture 91: data.content.global.ignoreTabs is an empty skin field and
+      // tabbarImagesURL_community is the video tab icon slot. Fill ignoreTabs
+      // with the video tab ids and stretch its validity window; amdc untouched.
+      var gl = root && root.data && root.data.content && root.data.content.global;
+      if (!gl || typeof gl !== "object") return false;
+      var now = Date.now();
+      gl.ignoreTabs = [{ content: "community,video,guangguang,tab2",
+        gmt_start: String(now - 86400000), gmt_end: String(now + 315360000000) }];
+      return true;
+    }
+    if (/orange-dc|zconfig|upp\.service\.gateway|ccrc\.fetchconfig|bentley\.globalconfig/.test(lower)) {
       var dd2 = (root && root.data && typeof root.data === "object") ? root.data : root;
-      var g1 = cleanBottomTabList(dd2.passParams), g2 = cleanTabBarItems(dd2, 0), g3 = sweepTabs(dd2, 0);
-      return g1 || g2 || g3;
+      var g1 = cleanBottomTabList(dd2.passParams), g2 = cleanTabBarItems(dd2, 0),
+          g3 = sweepTabs(dd2, 0), g4 = deepTabSweep(root, 0);
+      return g1 || g2 || g3 || g4;
     }
     if (lower.indexOf("wireless.home") >= 0 || lower.indexOf("newface") >= 0) return cleanHome(root);
     if (/mclaren|mytaobao/.test(lower)) return cleanMine(root);
     if (lower.indexOf("guangguang.redpoint") >= 0) {
-      if (root && root.data && Object.keys(root.data).length) { root.data = {}; return true; }
-      return false;
+      // explicit off values, not empty data: a missing field can mean
+      // "keep the cached video tab icon" on some builds.
+      var rd = root && root.data;
+      if (!rd || typeof rd !== "object") return false;
+      rd.bottomTabType = "";
+      rd.displayVideoIcon = "false";
+      rd.picUrl = ""; rd.iconStreams = "[]"; rd.topRight = {};
+      rd.recReason = ""; rd.recReasonPic = "";
+      rd.liveAnimation = "false"; rd.live = "false";
+      rd.admissibleTriggers = [];
+      if (rd.preloadingDTO && typeof rd.preloadingDTO === "object") {
+        rd.preloadingDTO.disablePreloading = "true";
+        rd.preloadingDTO.preloadingSwitch = "false";
+        rd.preloadingDTO.hitGuangGuangHomeUser = "false";
+        rd.preloadingDTO.changeLocalVideoSwitch = "false";
+      }
+      return true;
     }
     return false;
   }
