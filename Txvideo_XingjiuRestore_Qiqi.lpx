@@ -1,0 +1,20 @@
+#!name=腾讯视频净化·还原版
+#!desc=按ZenmoFeiShi Qx原版TxvideoAD还原的Loon版：去开屏/播放前广告、底栏多余tab、我的页顶部广告。脚本为原版自托管镜像。
+#!author=Qiqi
+#!icon=https://cdn.jsdelivr.net/gh/MaYIHEI/pin@main/app/tenvideo.png
+#!loon_version = 3.5.1(983)
+#!tag=去广告
+
+[Rule]
+DOMAIN,iacc.stgw.qq.com,REJECT
+DOMAIN,tacc.video.qq.com,REJECT
+
+[Script]
+request if ${url} ~= /^https?:\/\/i\.video\.qq\.com\/(?:\?.*)?$/ then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/Txvideo_XingjiuRestore_Qiqi.js") with requires_body=true, binary_body_mode=true, tag="腾讯视频还原·请求"
+response if ${url} ~= /^https?:\/\/i\.video\.qq\.com\/(?:\?.*)?$/ then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/Txvideo_XingjiuRestore_Qiqi.js") with requires_body=true, binary_body_mode=true, tag="腾讯视频还原·播放"
+response if ${url} ~= /^https?:\/\/iacc\.qq\.com\/(?:\?.*)?$/ then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/Txvideo_XingjiuRestore_Qiqi.js") with requires_body=true, binary_body_mode=true, tag="腾讯视频还原·开屏"
+response if ${url} ~= /^https?:\/\/config\.ab\.qq\.com\/tab\/GetTabRemoteConfig(?:\?.*)?$/ then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/Txvideo_XingjiuRestore_Qiqi.js") with requires_body=true, binary_body_mode=true, tag="腾讯视频还原·Tab"
+response if ${url} ~= /^https:\/\/rdelivery\.qq\.com\/v1\/sdkconfig\/get(?:\?.*)?$/ then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/Txvideo_XingjiuRestore_Qiqi.js") with requires_body=true, binary_body_mode=true, tag="腾讯视频还原·配置"
+
+[Mitm]
+hostname = i.video.qq.com, iacc.qq.com, config.ab.qq.com, rdelivery.qq.com
