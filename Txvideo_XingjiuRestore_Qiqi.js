@@ -1,4 +1,4 @@
-// txrestore-v20261217-cachemerge-promocard-quictabconfig-carouseldrop-allchannels
+// txrestore-v20261217-cachemerge-promocard-quictabconfig-carouseldrop-allchannels-pcclean
 // 腾讯视频净化 七七版: ZenmoFeiShi/Qx Txvideoad.js 原脚本 + Loon 兼容层 + tv23缓存标识清理/禁止缓存/开屏预加载清理
 // 原脚本为 QX 专用: 读 $request/$response.bodyBytes, $done({bodyBytes})
 // Loon binary_body_mode: body 为 Uint8Array, $done({body:Uint8Array}); 不映射则 bodyBytes 为 undefined, 脚本永远空转
@@ -18,7 +18,7 @@ var $done = function (r) {
   const TAB_DROP_TITLES = ["短剧", "好物"];
   const TAB_CUT_WHITELIST = "0;2;4";
   const AD_ANY = ["AdResponseInfo", "InnerAdPromotionEventList", "InnerAdCommonPromotionEventActivityList", "LoadingConfig", "PreloadResourceInfo", "AdFeedInfo"];
-  const DROP_MODULES = ["user_center_more_function", "user_center_ad_middle", "carousel_focus"];
+  const DROP_MODULES = ["user_center_more_function", "user_center_ad_middle", "carousel_focus", "inner_focus_carousel", "focus_carousel", "channel_mg_inner_focus_carousel", "poster_focus", "channel_focus"];
   const OP_TITLES = ["金币中心","游戏福利","GOODS商城","免费领绿钻","免费领会员","摸鱼免费玩","个性装扮","我的金币","我的游戏","草场地订单","我的资产","免流量领会员","领权益送会员","体育VIP","JUMP卡上新","优惠宽带","荣耀中心","爱玩有礼","福利中心","卡牌中心","草场地","小说频道","小卡商城","游戏中心","任务中心","会员福利","抽奖中心"];
   const KEEP_TITLES = ["帮助反馈","帮助与反馈","观看历史","下载","预约","加追","收藏","订单资产","设备","设置","专属客服"];
   const AD_MODULE_IDS = ["outerPaster"];
@@ -470,9 +470,13 @@ var $done = function (r) {
     if (find(b, PC_PAGE, s, e) >= 0) {
       const f5 = top.find(x => x.f === 5 && x.w === 2 && find(b, PC_PAGE, x.vs, x.e) >= 0);
       if (f5) {
+        // 删 AdFeed 兄弟帧后必须继续 clean 本体, 否则金币中心~更多整列漏删 (2026-12-17 实机根源)
         const edits = new Map();
         for (const x of top) if (x.w === 2 && x !== f5 && find(b, AD_FEED, x.vs, x.e) >= 0) edits.set(x, DROP);
-        if (edits.size) return rebuild(b, s, e, top, edits);
+        if (edits.size) {
+          const nb = rebuild(b, s, e, top, edits);
+          if (nb) { indexMarkers(nb, 0, nb.length); const c = clean(nb, 0, nb.length, 0); return c || nb; }
+        }
       }
     }
     return clean(b, s, e, 0);
