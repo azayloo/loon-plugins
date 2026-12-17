@@ -15,6 +15,7 @@ AND,((DOMAIN,api6.poll.video.qq.com),(PROTOCOL,QUIC)),REJECT
 DOMAIN,iacc.stgw.qq.com,REJECT
 DOMAIN,tacc.video.qq.com,REJECT
 URL-REGEX,^https://video-mobile-tech-1258344701\.shiply-cdn\.qq\.com/reshub/qqvideo/app_cold_launch_home_splash,REJECT
+DOMAIN,sdkreport.e.qq.com,REJECT
 
 [Script]
 request if ${url} ~= /^https?:\/\/i\.video\.qq\.com(?:\/.*)?$/ then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@70c4bc972f5efe6d3d7531ed81ea8423614a959c/Txvideo_XingjiuRestore_Qiqi.js") with requires_body=true, binary_body_mode=true, timeout=60, tag="腾讯视频还原·请求"
