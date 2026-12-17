@@ -436,6 +436,9 @@ var $done = function (r) {
     if (idHit && (adSlides > 0 || vidSlides > 0)) return true;
     if (adSlides >= Math.ceil(slides.length / 2)) return true;
     if (vidSlides >= Math.ceil(slides.length / 2)) return true;
+    // 所有板块顶部/推荐轮播不限五分类:轮播形模块(<=8 张大 slide)只要混 1 张广告
+    // slide 整模块删;瀑布流大模块(slide 多)不整删,靠 slideClean 只删广告卡防过拦
+    if ((adSlides > 0 || vidSlides > 0) && slides.length <= 8 && slides.filter(k => k.e - k.vs > 800).length >= 3) return true;
     return false;
   }
   function isContainer(kids) {
@@ -568,7 +571,7 @@ var $done = function (r) {
   function firstCarouselDrop(b, fs, depth) {
     // 学爱奇艺删 focus 大屏卡：五分类第一个内容模块若是轮播形（>=3 大 slide）整删，
     // 不依赖广告标记文字（登录态广告标记可能是标志位/图片，文字判定会漏）
-    if (!FEED_MODE || !FUNC_FEED || depth > 3) return null;
+    if (!FEED_MODE || !FUNC_FEED || depth > 6) return null;
     const byField = {};
     for (const x of fs) if (x.w === 2 && x.e - x.vs > 600) (byField[x.f] = byField[x.f] || []).push(x);
     for (const f in byField) {
