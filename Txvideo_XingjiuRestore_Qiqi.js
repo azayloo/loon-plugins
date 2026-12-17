@@ -446,12 +446,6 @@ var $done = function (r) {
       if (f5) {
         const edits = new Map();
         for (const x of top) if (x.w === 2 && x !== f5 && find(b, AD_FEED, x.vs, x.e) >= 0) edits.set(x, DROP);
-        // 登录态修复: 删 AdFeed 兄弟模块后不能提前返回, 否则 f5 内的运营列(user_center_more_function)/广告卡漏清, 多杀回填
-        for (const x of top) {
-          if (x.w !== 2 || edits.has(x) || !has(null, x.vs, x.e)) continue;
-          const r = clean(b, x.vs, x.e, 0);
-          if (r) edits.set(x, lenField(x.f, r));
-        }
         if (edits.size) return rebuild(b, s, e, top, edits);
       }
     }
@@ -482,7 +476,7 @@ var $done = function (r) {
     if (!fr) return null;
     const hd = parse(u8, fr.hs, fr.he), fn = hd && hd.find(x => x.f === 7 && x.w === 2);
     const func = fn ? ascii(u8, fn.vs, fn.e) : null;
-    if (func && /\/getNaviPage$/.test(func) && find(u8, utf8("page_id"), fr.he, u8.length) >= 0 && (find(u8, utf8("bottom"), fr.he, u8.length) >= 0 || find(u8, utf8("personal_center"), fr.he, u8.length) >= 0)) {
+    if (func && /\/getNaviPage$/.test(func) && find(u8, utf8("page_id"), fr.he, u8.length) >= 0 && find(u8, utf8("bottom"), fr.he, u8.length) >= 0) {
       const key = utf8("data_identifier"), kp = find(u8, key, fr.he, u8.length);
       if (kp >= 0) {
         const out = u8.slice();
@@ -778,7 +772,7 @@ var $done = function (r) {
     const isResp = typeof $response !== "undefined" && $response !== null;
     try {
       if (!isResp) {
-        const b = host === "i.video.qq.com" ? toU8($request.bodyBytes) : null;
+        const b = (host === "i.video.qq.com" || host === "svv.video.qq.com" || host === "tab.video.qq.com") ? toU8($request.bodyBytes) : null;
         const r = b && b.length ? onTrpcRequest(b) : null;
         $done(r ? { bodyBytes: toBuf(r) } : {});
         return;
@@ -792,7 +786,7 @@ var $done = function (r) {
       const b = toU8($response.bodyBytes);
       let r = null;
       if (b && b.length) {
-        if (host === "i.video.qq.com") r = onTrpcResponse(b);
+        if (host === "i.video.qq.com" || host === "svv.video.qq.com" || host === "tab.video.qq.com") r = onTrpcResponse(b);
         else if (host === "iacc.qq.com") r = onJce(b);
         else if (host === "config.ab.qq.com" && url.split("?")[0].endsWith("/tab/GetTabRemoteConfig")) r = onAbConfig(b);
       }
