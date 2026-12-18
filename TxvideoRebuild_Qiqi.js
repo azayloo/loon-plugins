@@ -1,4 +1,4 @@
-// txrebuild-v20261218-v2-exhaustive-domains
+// txrebuild-v20261218-v3-quic-altsvc-personalcache
 // 腾讯视频净化·重建版（2026-12-18 重新建立，非v6补丁）
 // 依据: 网上现行做法交叉(Hey-sayiwanna Surge-Modules四端版2026-12-14维护/ZenmoFeiShi Qx/可莉广告平台拦截器/规则集) + 本地118抓包(未开插件原始流量)
 // 永久清除三层: ①配置开关常关(simple_mode底栏三格/splashAdClose开/热启动开屏关/QUIC关/预解析关/GetTabToggle开屏开关) ②每次i.video响应删轮播·个人运营模块+请求防缓存逼全量,登录/杀后台/切前台每次都清 ③广告SDK域名常拦(见.lpx)
@@ -21,7 +21,7 @@ var $done = function (r) {
   const TAB_CUT_WHITELIST = "0;2;4";
   const AD_ANY = ["AdResponseInfo", "InnerAdPromotionEventList", "InnerAdCommonPromotionEventActivityList", "AdFeedInfo"];
   const DROP_MODULES = ["carousel_focus","inner_focus_carousel","focus_carousel","channel_mg_inner_focus_carousel","poster_focus","channel_focus","ad_focus","user_center_ad_middle"];
-  const OP_TITLES = ["荣耀中心","爱玩有礼","福利中心","活动中心","限时活动","抽奖","红包雨","游戏福利","GOODS商城","免费领绿钻","免费领会员","摸鱼免费玩","个性装扮","我的游戏","草场地订单","我的资产","免流量领会员","领权益送会员","JUMP卡上新","优惠宽带","体育VIP"];
+  const OP_TITLES = ["荣耀中心","爱玩有礼","福利中心","活动中心","限时活动","抽奖","红包雨","游戏福利","GOODS商城","免费领绿钻","免费领会员","摸鱼免费玩","个性装扮","我的游戏","草场地订单","我的资产","免流量领会员","领权益送会员","JUMP卡上新","优惠宽带","体育VIP","美团闪购","京东新人福利"];
   const KEEP_TITLES = ["帮助反馈","帮助与反馈","观看历史","下载","预约","加追","收藏","订单资产","设备","设置","专属客服","金币中心","我的金币"];
   const AD_MODULE_IDS = ["outerPaster"];
   const FEED_MODULE_TAGS = ["waterfall_feeds_module_mergeid"];
@@ -649,17 +649,24 @@ var $done = function (r) {
     }
     if (CORE_FUNC.test(func)) return null;
     if (!/(getMVLPage|getNaviPage|GetChannelList)/.test(func)) return null;
-    const key = utf8("data_identifier"), kp = find(u8, key, fr.he, u8.length);
-    if (kp < 0) return null;
+    // 个人页第二次回填根源之一: 只改第一个data_identifier时, 其余缓存标识仍命中, 服务端回增量/空, App渲染本地原始缓存页(广告全回)
+    // 改全部data_identifier/cache标识值(同长), 逼每次全量下发经MITM常清
     const out = u8.slice();
-    let q = kp + key.length;
-    while (q < out.length && (out[q] < 48 || out[q] > 57)) q++;
-    const st = q;
-    while (q < out.length && out[q] >= 48 && out[q] <= 57) q++;
-    if (q <= st) return null;
-    const id = utf8(("0000000000000000000" + Date.now()).slice(-(q - st)));
-    if (id.length !== q - st) return null;
-    out.set(id, st);
+    let changed = 0;
+    for (const kn of ["data_identifier","cache_identifier","page_identifier","navi_identifier"]) {
+      const key = utf8(kn);
+      for (let kp = fr.he; (kp = find(out, key, kp, out.length)) >= 0; kp += key.length) {
+        let q = kp + key.length;
+        while (q < out.length && (out[q] < 48 || out[q] > 57) && q - kp < key.length + 24) q++;
+        const st = q;
+        while (q < out.length && out[q] >= 48 && out[q] <= 57) q++;
+        if (q <= st) continue;
+        const id = utf8(("0000000000000000000" + (Date.now() + changed * 7919)).slice(-(q - st)));
+        if (id.length !== q - st) continue;
+        out.set(id, st); changed++;
+      }
+    }
+    if (!changed) return null;
     return gz ? gzip(out) : out;
   }
 
@@ -1022,10 +1029,15 @@ var $done = function (r) {
         else if ((host === "config.ab.qq.com" || host === "tab.video.qq.com" || host === "tconfig.ab.qq.com") && url.split("?")[0].endsWith("/tab/GetTabToggle")) r = onTabToggle(b);
       }
       if (r) {
-        // 只回body不回headers: 回整套头时App整包丢弃改动(2026-12-18实机轮播/个人广告全在)
-        $done({ bodyBytes: toBuf(r) });
+        // 第二次回填主根源: 此前只回body, 响应alt-svc:quic原样下发, App学到QUIC端点后i.video走UDP绕MITM, 原始页广告全回(底栏config.ab走TCP故三格生效)
+        // 回头时剥alt-svc/etag+no-store且Content-Length/Encoding与实际body一致, 防学QUIC+防HTTP缓存
+        const h = fixHeaders($response.headers, r.length, isGz(r));
+        h["Cache-Control"] = "no-store";
+        $done({ bodyBytes: toBuf(r), headers: h });
       } else {
-        $done({});
+        const h = stripAltSvc($response.headers);
+        if (h) { h["Cache-Control"] = "no-store"; $done({ headers: h }); }
+        else $done({});
       }
     } catch (e) {
       console.log("txrebuild: " + e);

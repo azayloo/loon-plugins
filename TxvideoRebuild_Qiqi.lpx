@@ -6,7 +6,9 @@
 #!tag=去广告
 
 [Rule]
-# 一、逼解密通道走TCP: 只拦需MITM的4个精确域名QUIC(网上现行版同法),不拦全局QUIC/不拦播放域名
+# 零、全局屏蔽QUIC(网上现行版Hey-sayiwanna明确要求开启屏蔽QUIC): i.video响应alt-svc教App走QUIC绕MITM是第二次/登录后广告回填主根源, 域名级QUIC规则对UDP到IP不命中, 必须PROTOCOL级
+PROTOCOL,QUIC,REJECT
+# 一、逼解密通道走TCP: 只拦需MITM的4个精确域名QUIC(网上现行版同法),不拦播放域名
 AND,((DOMAIN,i.video.qq.com),(PROTOCOL,QUIC)),REJECT
 AND,((DOMAIN,iacc.qq.com),(PROTOCOL,QUIC)),REJECT
 AND,((DOMAIN,config.ab.qq.com),(PROTOCOL,QUIC)),REJECT
