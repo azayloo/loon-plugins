@@ -1,8 +1,9 @@
-// txfresh-v20261218-v6-netfix-rollback-overblock
-// 腾讯视频去广告（抓包重建版）: 依据 2026-12-17 完整抓包 83/84/85/87/96/97 独立开发
-// 目标: 开屏无广告 / 全部轮播消失 / 底栏只留推荐·VIP·个人中心 / 个人中心无广告, 登录前后一致
-// 手段: 请求侧改名拦截广告函数 + 页面请求防缓存(剥校验器) + 响应侧删广告模块(只回body+必要头) + simple_mode底栏 + JCE开屏/贴片清空
-// 核心 login/pay/playinfo 不碰; 番茄零改动
+// txfresh-v20261218-v7-merged-quic-altsvc-personalcache
+// 腾讯视频净化（2026-12-18 重新建立，非v6补丁）
+// 依据: 网上现行做法交叉(Hey-sayiwanna Surge-Modules四端版2026-12-14维护/ZenmoFeiShi Qx/可莉广告平台拦截器/规则集) + 本地118抓包(未开插件原始流量)
+// 永久清除三层: ①配置开关常关(simple_mode底栏三格/splashAdClose开/热启动开屏关/QUIC关/预解析关/GetTabToggle开屏开关) ②每次i.video响应删轮播·个人运营模块+请求防缓存逼全量,登录/杀后台/切前台每次都清 ③广告SDK域名常拦(见.lpx)
+// 界面简洁: 底栏推荐·VIP·个人中心(9.04.66可三格); 金币保留; login/pay/playinfo不碰; 番茄零改动
+// 不整拦解析调度: 不拦HTTPDNS/edgequery/disp-qryapi/accvideo,避免网络不稳定
 (function ($loonRequest, $loonResponse, $loonDone) {
 var $request = Object.assign({}, $loonRequest, { bodyBytes: $loonRequest.body });
 var $response = typeof $loonResponse === "object" && $loonResponse ? Object.assign({}, $loonResponse, { bodyBytes: $loonResponse.body }) : undefined;
@@ -18,13 +19,13 @@ var $done = function (r) {
   const TAB_DROP_KEYS = ["smallvideo_entrance", "goods_entrance"];
   const TAB_DROP_TITLES = ["短剧", "好物"];
   const TAB_CUT_WHITELIST = "0;2;4";
-  const AD_ANY = ["AdResponseInfo", "InnerAdPromotionEventList", "InnerAdCommonPromotionEventActivityList", "LoadingConfig", "PreloadResourceInfo", "AdFeedInfo"];
+  const AD_ANY = ["AdResponseInfo", "InnerAdPromotionEventList", "InnerAdCommonPromotionEventActivityList", "AdFeedInfo"];
   const DROP_MODULES = ["carousel_focus","inner_focus_carousel","focus_carousel","channel_mg_inner_focus_carousel","poster_focus","channel_focus","ad_focus","user_center_ad_middle"];
-  const OP_TITLES = ["荣耀中心","爱玩有礼","福利中心","活动中心","限时活动","抽奖","红包雨","游戏福利","GOODS商城","免费领绿钻","免费领会员","摸鱼免费玩","个性装扮","我的游戏","草场地订单","我的资产","免流量领会员","领权益送会员","JUMP卡上新","优惠宽带","体育VIP"];
+  const OP_TITLES = ["荣耀中心","爱玩有礼","福利中心","活动中心","限时活动","抽奖","红包雨","游戏福利","GOODS商城","免费领绿钻","免费领会员","摸鱼免费玩","个性装扮","我的游戏","草场地订单","我的资产","免流量领会员","领权益送会员","JUMP卡上新","优惠宽带","体育VIP","美团闪购","京东新人福利"];
   const KEEP_TITLES = ["帮助反馈","帮助与反馈","观看历史","下载","预约","加追","收藏","订单资产","设备","设置","专属客服","金币中心","我的金币"];
   const AD_MODULE_IDS = ["outerPaster"];
   const FEED_MODULE_TAGS = ["waterfall_feeds_module_mergeid"];
-  const MARKERS = ["AdFeedInfo", "AdResponseInfo", "InnerAd", "LoadingConfig", "PreloadResourceInfo", "GetTabListRsp", "_ad", "teenager_popup_ctrl"].concat(DROP_MODULES).concat(OP_TITLES);
+  const MARKERS = ["AdFeedInfo", "AdResponseInfo", "InnerAd", "GetTabListRsp", "_ad", "teenager_popup_ctrl"].concat(DROP_MODULES).concat(OP_TITLES);
   const BLOCK_FUNCS = [
     "/trpc.business_splash.ad_ssp_splash.splashService/GetSplashPreload",
     "/trpc.business_splash.ad_ssp_splash.splashService/GetSplashRealtimePoll",
@@ -47,11 +48,46 @@ var $done = function (r) {
     "/trpc.business_splash.ad_ssp_splash.splashService/GetSplashRealtimePollJ",
     "/trpc.promotion.adapter.adapter/GetFloatActivityJ",
     "/trpc.flow_pool.gateway.FlowPoolActivity/GetPromotionGlobalConfigJ",
+    "/trpc.business_inside_video.ad_ssp_anchor.Anchor/AdAnchor",
+    "/trpc.business_inside_video.ad_ssp_anchor.Anchor/AdAnchorReal",
+    "/trpc.business_inside_video.ad_ssp_pause.Pause/GetPauseAd",
+    "/trpc.business_inside_video.ad_ssp_post.Post/GetPostAd",
+    "/trpc.business_feeds.video_ad_ssp_out_paster.RpcAdDetailFeeds/GetAdDetailFeedsDirect",
+    "/trpc.vip_ad_promotion.access_adaptor.Adaptor/VideoCardAdaptor",
+    "/trpc.vip_ad_promotion.access_adaptor.CommonAccessService/AccessPromotion",
+    "/trpc.vip_ad_promotion.surprise_gift_send.SurpriseGiftSend/SendGift",
+    "/trpc.vipcontent.vipcenter.VIPCenterPage/UpgradeDialog",
+    "/trpc.vipcontent.vipcenter.VIPCenterPage/Promotion",
+    "/trpc.video_pay_ffgn.vipcenter.Vipcenter/GetPackagePromotion",
+    "/trpc.video_pay_ffgn.vipcenter.Vipcenter/GetUpgradeMsg",
+    "/trpc.video_pay_ffgn.vipcenter.Vipcenter/VCOtherTabCards",
+    "/trpc.video_pay_ffgn.vipcenter.Vipcenter/GetPackageHintMsg",
+    "/trpc.video_pay_ffgn.vipcenter.Vipcenter/GetCouponUpdateMsg",
+    "/trpc.video_pay_ffgn.vipcenter.VCLVIP/getBanner",
+    "/trpc.activity.memberExperience.ActivityTcp/getMovementUrl",
+    "/trpc.activity.memberExperience.ActivityTcp/getNewUserLandingUrl",
+    "/trpc.promotion.adapter.adapter/GetFloatActivity",
+    "/trpc.flow_pool.gateway.FlowPoolActivity/GetPromotion",
+    "/trpc.reward_ad_ssp.account_center.exchange/Exchange",
+    "/trpc.reward_ad_ssp.reward_ad_ssp_service.adService/GetFollowHeartRewardAdInfo",
+    "/trpc.reward_ad_ssp.reward_ad_ssp_service.adService/RewardAdBenefitGrant",
+    "/trpc.reward_ad_ssp.reward_ad_ssp_service.adService/RewardAdNewPlay",
+    "/trpc.reward_ad_ssp.reward_ad_ssp_service.adService/RewardAdNewUpdate",
+    "/trpc.reward_ad_ssp.reward_judgment.reward_free_mode/GetFreeModeRewardInfo",
+    "/trpc.reward_ad_ssp.reward_judgment.reward_free_mode/GetRewardEntranceInfo",
+    "/trpc.growth_raptor.generic_task.GenericTask/QueryUnlockModuleAdInfos",
+    "/trpc.growth_raptor.generic_task.GenericTask/BatchQueryBizAdInfos",
+    "/trpc.growth_raptor.generic_task.GenericTask/BatchPullBizAdInfosForWeb",
+    "/trpc.growth_raptor.generic_task.GenericTask/BatchPullDynamicVideoAdInfos",
+    "/trpc.growth_raptor.generic_task.GenericTask/QueryWelfareTaskAdInfo",
+    "/trpc.get_toast.privilege_toast.VipToast/GetPrivilegeToast",
+    "/trpc.adapter_group.mobile_sdk_adapter.CMCCPromoPushService/GetSDKInitData",
+    "/trpc.attrubution.asa.ReceiveAd/ReceiveAdInfo",
     "/trpc.video_growth_config.gateway.ResourcePreloadService/GetPreloadResourceListJ"
   ];
   const CORE_FUNC = /(login|logout|pay|order|playinfo|getvideoinfo|videourl|drm|license|checktime|iaptype)/i;
-  const AD_FUNC_RE = /(ad_ssp|ssp_|slotad|feedad|bannerad|advert|getads|adservice|ad_service|splash|popup|pendant|kandian|reward_ad|personal.*ad|ad.*personal|floatactivity|preloadresource|promotionglobalconfig|followheartreward|rewardadinfo|recentgameslip|getgameinfov2|[_./]ad[_./]|[_./]ads[_./]|creative.*slot|slot.*creative)/i;
-  function isAdFunc(f){ return !!f && !CORE_FUNC.test(f) && (BLOCK_FUNCS.indexOf(f)>=0 || AD_FUNC_RE.test(f)); }
+  const AD_FUNC_RE = /(ad_ssp|ssp_|slotad|feedad|bannerad|advert|getads|adservice|ad_service|splash|popup|pendant|kandian|reward_ad|personal.*ad|ad.*personal|floatactivity|preloadresource|promotionglobalconfig|followheartreward|rewardadinfo|recentgameslip|getgameinfov2|[_./]ad[_./]|[_./]ads[_./]|creative.*slot|slot.*creative|promotional|vip_ad|adinfos|privilege_toast|cmccpromo|receivead|surprise_gift|upgrade.*dialog)/i;
+  function isAdFunc(f){ return !!f && (BLOCK_FUNCS.indexOf(f)>=0 || (!CORE_FUNC.test(f) && AD_FUNC_RE.test(f))); }
   const JCE_TEEN_CONFIG = 89738;
   const JCE_PLAY_TIPS = 126577;
   // 播放器贴片广告(前贴/中插)，body tag2 为广告单列表
@@ -613,17 +649,24 @@ var $done = function (r) {
     }
     if (CORE_FUNC.test(func)) return null;
     if (!/(getMVLPage|getNaviPage|GetChannelList)/.test(func)) return null;
-    const key = utf8("data_identifier"), kp = find(u8, key, fr.he, u8.length);
-    if (kp < 0) return null;
+    // 个人页第二次回填根源之一: 只改第一个data_identifier时, 其余缓存标识仍命中, 服务端回增量/空, App渲染本地原始缓存页(广告全回)
+    // 改全部data_identifier/cache标识值(同长), 逼每次全量下发经MITM常清
     const out = u8.slice();
-    let q = kp + key.length;
-    while (q < out.length && (out[q] < 48 || out[q] > 57)) q++;
-    const st = q;
-    while (q < out.length && out[q] >= 48 && out[q] <= 57) q++;
-    if (q <= st) return null;
-    const id = utf8(("0000000000000000000" + Date.now()).slice(-(q - st)));
-    if (id.length !== q - st) return null;
-    out.set(id, st);
+    let changed = 0;
+    for (const kn of ["data_identifier","cache_identifier","page_identifier","navi_identifier"]) {
+      const key = utf8(kn);
+      for (let kp = fr.he; (kp = find(out, key, kp, out.length)) >= 0; kp += key.length) {
+        let q = kp + key.length;
+        while (q < out.length && (out[q] < 48 || out[q] > 57) && q - kp < key.length + 24) q++;
+        const st = q;
+        while (q < out.length && out[q] >= 48 && out[q] <= 57) q++;
+        if (q <= st) continue;
+        const id = utf8(("0000000000000000000" + (Date.now() + changed * 7919)).slice(-(q - st)));
+        if (id.length !== q - st) continue;
+        out.set(id, st); changed++;
+      }
+    }
+    if (!changed) return null;
     return gz ? gzip(out) : out;
   }
 
@@ -964,42 +1007,40 @@ var $done = function (r) {
     const isResp = typeof $response !== "undefined" && $response !== null;
     try {
       if (!isResp) {
-        const b = (host === "i.video.qq.com" || host === "api6.poll.video.qq.com") ? toU8($request.bodyBytes) : null;
+        const b = ((host === "i.video.qq.com" || host === "pre.video.qq.com")) ? toU8($request.bodyBytes) : null;
         const r = b && b.length ? onTrpcRequest(b) : null;
         // 防缓存: 页面类请求剥校验器+no-cache, 逼服务端全量下发, 杜绝304脏缓存回填轮播/个人广告(登录后回填根源之一)
         const h = Object.assign({}, $request.headers || {});
         let hch = false;
         for (const k of Object.keys(h)) if (/^(if-none-match|if-modified-since|if-match|if-unmodified-since)$/i.test(k)) { delete h[k]; hch = true; }
-        if (host === "i.video.qq.com") { h["Cache-Control"] = "no-cache"; hch = true; }
+        if ((host === "i.video.qq.com" || host === "pre.video.qq.com")) { h["Cache-Control"] = "no-cache"; hch = true; }
         if (r && hch) $done({ bodyBytes: toBuf(r), headers: h });
         else if (r) $done({ bodyBytes: toBuf(r) });
         else if (hch) $done({ headers: h });
         else $done({});
         return;
       }
-      if (host === "rdelivery.qq.com") {
-        const s = typeof $response.body === "string" ? $response.body : "";
-        const o = /"tab_gray"\s*:\s*true/.test(s) ? s.replace(/("tab_gray"\s*:\s*)true/, "$1false") : null;
-        if (o) $done({ body: o });
-        else $done({});
-        return;
-      }
       const b = toU8($response.bodyBytes);
       let r = null;
       if (b && b.length) {
-        if (host === "i.video.qq.com" || host === "api6.poll.video.qq.com") r = onTrpcResponse(b);
+        if ((host === "i.video.qq.com" || host === "pre.video.qq.com")) r = onTrpcResponse(b);
         else if (host === "iacc.qq.com") r = onJce(b);
-        else if ((host === "config.ab.qq.com" || host === "tab.video.qq.com") && url.split("?")[0].endsWith("/tab/GetTabRemoteConfig")) r = onAbConfig(b);
-        else if ((host === "config.ab.qq.com" || host === "tab.video.qq.com") && url.split("?")[0].endsWith("/tab/GetTabToggle")) r = onTabToggle(b);
+        else if ((host === "config.ab.qq.com" || host === "tab.video.qq.com" || host === "tconfig.ab.qq.com") && url.split("?")[0].endsWith("/tab/GetTabRemoteConfig")) r = onAbConfig(b);
+        else if ((host === "config.ab.qq.com" || host === "tab.video.qq.com" || host === "tconfig.ab.qq.com") && url.split("?")[0].endsWith("/tab/GetTabToggle")) r = onTabToggle(b);
       }
       if (r) {
-        // 只回body不回headers: 回整套头时App整包丢弃改动(2026-12-18实机轮播/个人广告全在)
-        $done({ bodyBytes: toBuf(r) });
+        // 第二次回填主根源: 此前只回body, 响应alt-svc:quic原样下发, App学到QUIC端点后i.video走UDP绕MITM, 原始页广告全回(底栏config.ab走TCP故三格生效)
+        // 回头时剥alt-svc/etag+no-store且Content-Length/Encoding与实际body一致, 防学QUIC+防HTTP缓存
+        const h = fixHeaders($response.headers, r.length, isGz(r));
+        h["Cache-Control"] = "no-store";
+        $done({ bodyBytes: toBuf(r), headers: h });
       } else {
-        $done({});
+        const h = stripAltSvc($response.headers);
+        if (h) { h["Cache-Control"] = "no-store"; $done({ headers: h }); }
+        else $done({});
       }
     } catch (e) {
-      console.log("txvideo-ad-clean: " + e);
+      console.log("txfresh: " + e);
       $done({});
     }
   }
