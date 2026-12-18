@@ -1,0 +1,36 @@
+#!name=腾讯视频去广告 抓包重建版
+#!desc=开屏无广告/全部轮播消失/底栏只留推荐·VIP·个人中心/个人中心无广告,登录前后一致(2026-12-17抓包重建)
+#!author=Qiqi
+#!icon=https://cdn.jsdelivr.net/gh/MaYIHEI/pin@main/app/tenvideo.png
+#!loon_version = 3.5.4(1028)
+#!tag=去广告
+
+[Rule]
+# HTTPDNS直连绕行(抓包见119.29.29.98)
+IP-CIDR,119.29.29.0/24,REJECT,no-resolve
+# QUIC绕MITM: 只拦腾讯视频相关域名QUIC,逼回TCP走脚本
+AND,((DOMAIN-SUFFIX,video.qq.com),(PROTOCOL,QUIC)),REJECT
+AND,((DOMAIN,iacc.qq.com),(PROTOCOL,QUIC)),REJECT
+AND,((DOMAIN,config.ab.qq.com),(PROTOCOL,QUIC)),REJECT
+AND,((DOMAIN,tab.video.qq.com),(PROTOCOL,QUIC)),REJECT
+AND,((DOMAIN,rdelivery.qq.com),(PROTOCOL,QUIC)),REJECT
+# 广告旁路/加速通道(抓包实证,非业务域名)
+DOMAIN,iacc.stgw.qq.com,REJECT
+DOMAIN,tacc.video.qq.com,REJECT
+DOMAIN,v6-accvideo.wns.qq.com,REJECT
+DOMAIN,accvideo.wns.qq.com,REJECT
+DOMAIN,disp-qryapi.3g.qq.com,REJECT
+# 开屏配置下发(shiply冷启动开屏包,抓包实证路径)
+URL-REGEX,^https://video-mobile-tech-1258344701\.shiply-cdn\.qq\.com/reshub/qqvideo/app_cold_launch_home_splash,REJECT
+
+[Script]
+request if ${url} ~= /^https?:\/\/i\.video\.qq\.com(?:\/(?:\?.*)?)?$/ then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/TxvideoFresh_Qiqi.js") with requires_body=true, binary_body_mode=true, timeout=30, tag="腾讯重建·请求"
+response if ${url} ~= /^https?:\/\/i\.video\.qq\.com(?:\/(?:\?.*)?)?$/ then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/TxvideoFresh_Qiqi.js") with requires_body=true, binary_body_mode=true, timeout=30, tag="腾讯重建·页面"
+request if ${url} ~= /^https?:\/\/api6\.poll\.video\.qq\.com\/(?:\?.*)?$/ then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/TxvideoFresh_Qiqi.js") with requires_body=true, binary_body_mode=true, timeout=30, tag="腾讯重建·轮询请求"
+response if ${url} ~= /^https?:\/\/api6\.poll\.video\.qq\.com\/(?:\?.*)?$/ then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/TxvideoFresh_Qiqi.js") with requires_body=true, binary_body_mode=true, timeout=30, tag="腾讯重建·轮询响应"
+response if ${url} ~= /^https?:\/\/iacc\.qq\.com\/(?:\?.*)?$/ then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/TxvideoFresh_Qiqi.js") with requires_body=true, binary_body_mode=true, timeout=30, tag="腾讯重建·开屏"
+response if ${url} ~= /^https?:\/\/(?:config\.ab|tab\.video)\.qq\.com\/tab\/GetTabRemoteConfig(?:\?.*)?$/ then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/TxvideoFresh_Qiqi.js") with requires_body=true, binary_body_mode=true, timeout=30, tag="腾讯重建·底栏"
+response if ${url} ~= /^https:\/\/rdelivery\.qq\.com\/v1\/sdkconfig\/get(?:\?.*)?$/ then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/TxvideoFresh_Qiqi.js") with requires_body=true, timeout=30, tag="腾讯重建·配置"
+
+[MITM]
+hostname = i.video.qq.com, api6.poll.video.qq.com, iacc.qq.com, config.ab.qq.com, tab.video.qq.com, rdelivery.qq.com
