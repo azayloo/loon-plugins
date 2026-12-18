@@ -1,4 +1,4 @@
-// txfresh-v20261218-v4-tabtoggle-quic443
+// txfresh-v20261218-v5-cap118-dohblock
 // 腾讯视频去广告（抓包重建版）: 依据 2026-12-17 完整抓包 83/84/85/87/96/97 独立开发
 // 目标: 开屏无广告 / 全部轮播消失 / 底栏只留推荐·VIP·个人中心 / 个人中心无广告, 登录前后一致
 // 手段: 请求侧改名拦截广告函数 + 页面请求防缓存(剥校验器) + 响应侧删广告模块(只回body+必要头) + simple_mode底栏 + JCE开屏/贴片清空
@@ -50,7 +50,7 @@ var $done = function (r) {
     "/trpc.video_growth_config.gateway.ResourcePreloadService/GetPreloadResourceListJ"
   ];
   const CORE_FUNC = /(login|logout|pay|order|playinfo|getvideoinfo|videourl|drm|license|checktime|iaptype)/i;
-  const AD_FUNC_RE = /(ad_ssp|ssp_|slotad|feedad|bannerad|advert|getads|adservice|ad_service|splash|popup|pendant|kandian|reward_ad|personal.*ad|ad.*personal|floatactivity|preloadresource|promotionglobalconfig|[_./]ad[_./]|[_./]ads[_./]|creative.*slot|slot.*creative)/i;
+  const AD_FUNC_RE = /(ad_ssp|ssp_|slotad|feedad|bannerad|advert|getads|adservice|ad_service|splash|popup|pendant|kandian|reward_ad|personal.*ad|ad.*personal|floatactivity|preloadresource|promotionglobalconfig|followheartreward|rewardadinfo|recentgameslip|getgameinfov2|[_./]ad[_./]|[_./]ads[_./]|creative.*slot|slot.*creative)/i;
   function isAdFunc(f){ return !!f && !CORE_FUNC.test(f) && (BLOCK_FUNCS.indexOf(f)>=0 || AD_FUNC_RE.test(f)); }
   const JCE_TEEN_CONFIG = 89738;
   const JCE_PLAY_TIPS = 126577;

@@ -22,6 +22,12 @@ AND,((DOMAIN,tab.video.qq.com),(PROTOCOL,QUIC)),REJECT
 AND,((DOMAIN,rdelivery.qq.com),(PROTOCOL,QUIC)),REJECT
 # 开屏SDK自有QUIC栈走缓存IP不带域名,域名规则拦不到: 全局拦QUIC/443逼回TCP(其他App自动回落TCP)
 AND,((PROTOCOL,QUIC),(DEST-PORT,443)),REJECT
+# 118抓包实证: 腾讯HTTPDNS走edgequery DoH(14次)+IP直连dns-query拿IP绕域名通道,堵住逼回系统DNS
+DOMAIN-SUFFIX,edgequery.net,REJECT
+DOMAIN-SUFFIX,edgequery.cc,REJECT
+DOMAIN,disp-qryapi.3g.qq.com,REJECT
+# 118抓包: 播放页变现资源下发,只拦monet路径不碰播放
+URL-REGEX,^https://playproxy\.video\.qq\.com/monet/,REJECT
 # 开屏配置下发(shiply冷启动开屏包,抓包实证路径)
 URL-REGEX,^https://video-mobile-tech-1258344701\.shiply-cdn\.qq\.com/reshub/qqvideo/app_cold_launch_home_splash,REJECT
 
