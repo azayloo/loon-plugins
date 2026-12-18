@@ -11,6 +11,10 @@ AND,((DOMAIN,i.video.qq.com),(PROTOCOL,QUIC)),REJECT
 AND,((DOMAIN,iacc.qq.com),(PROTOCOL,QUIC)),REJECT
 AND,((DOMAIN,config.ab.qq.com),(PROTOCOL,QUIC)),REJECT
 AND,((DOMAIN,tab.video.qq.com),(PROTOCOL,QUIC)),REJECT
+AND,((DOMAIN,pre.video.qq.com),(PROTOCOL,QUIC)),REJECT
+AND,((DOMAIN,tconfig.ab.qq.com),(PROTOCOL,QUIC)),REJECT
+AND,((DOMAIN,bypass.video.qq.com),(PROTOCOL,QUIC)),REJECT
+AND,((DOMAIN,iacc.rec.qq.com),(PROTOCOL,QUIC)),REJECT
 # 二、广告旁路/变现通道(现行插件+118抓包实证): 只拦广告专用,不碰解析调度(HTTPDNS/edgequery/disp-qryapi/accvideo不拦,防网络不稳定)
 DOMAIN,iacc.stgw.qq.com,REJECT
 DOMAIN,tacc.video.qq.com,REJECT
@@ -32,11 +36,42 @@ DOMAIN,info6.video.qq.com,REJECT
 DOMAIN,adss.video.qq.com,REJECT
 DOMAIN,splashqqlive.gtimg.com,REJECT
 
+# 四、穷举补齐(2026-12-18多源交叉:TomCatXue/ZenmoFeiShi/可莉/10007/AWAvenue/anti-AD/乘风/118抓包): 广告专用精确主机
+DOMAIN,lives.l.qq.com,REJECT
+DOMAIN,news.l.qq.com,REJECT
+DOMAIN,p.l.qq.com,REJECT
+DOMAIN,cm.l.qq.com,REJECT
+DOMAIN,dp3.qq.com,REJECT
+DOMAIN,iwan-s.video.qq.com,REJECT
+DOMAIN,vmall.gtimg.com,REJECT
+DOMAIN,pgdt.gtimg.com,REJECT
+DOMAIN,wa.gtimg.com,REJECT
+DOMAIN,adsmind.tc.qq.com,REJECT
+DOMAIN,adsmind.apdcdn.tc.qq.com,REJECT
+DOMAIN,qzs.qq.com,REJECT
+DOMAIN,sdkreport.e.qq.com,REJECT
+DOMAIN,sdkquic.e.qq.com,REJECT
+DOMAIN,bricks.e.qq.com,REJECT
+DOMAIN,cm.e.qq.com,REJECT
+DOMAIN,ssp.qq.com,REJECT
+DOMAIN,adsrich.qq.com,REJECT
+DOMAIN-SUFFIX,adnet.qq.com,REJECT
+DOMAIN,adsfile.qq.com,REJECT
+DOMAIN,adslvfile.qq.com,REJECT
+DOMAIN,adstextview.qq.com,REJECT
+DOMAIN,ad.qq.com,REJECT
+DOMAIN-SUFFIX,gdtimg.com,REJECT
+DOMAIN-SUFFIX,ugdtimg.com,REJECT
+URL-REGEX,^https://vip\.video\.qq\.com/rpc/trpc\.vip_ad_promotion,REJECT
+URL-REGEX,^https://vv\.video\.qq\.com/(getvmind|diffvmind),REJECT
+
 [Script]
 request if ${url} ~= /^https?:\/\/i\.video\.qq\.com(?:\/(?:\?.*)?)?$/ then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/TxvideoRebuild_Qiqi.js") with requires_body=true, binary_body_mode=true, timeout=30, tag="腾讯重建·请求防缓存"
 response if ${url} ~= /^https?:\/\/i\.video\.qq\.com(?:\/(?:\?.*)?)?$/ then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/TxvideoRebuild_Qiqi.js") with requires_body=true, binary_body_mode=true, timeout=30, tag="腾讯重建·页面常清"
 response if ${url} ~= /^https?:\/\/iacc\.qq\.com(?:\/(?:\?.*)?)?$/ then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/TxvideoRebuild_Qiqi.js") with requires_body=true, binary_body_mode=true, timeout=30, tag="腾讯重建·开屏常关"
-response if ${url} ~= /^https?:\/\/(?:config\.ab|tab\.video)\.qq\.com\/tab\/(?:GetTabRemoteConfig|GetTabToggle)(?:\?.*)?$/ then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/TxvideoRebuild_Qiqi.js") with requires_body=true, binary_body_mode=true, timeout=30, tag="腾讯重建·底栏与开关"
+request if ${url} ~= /^https?:\/\/pre\.video\.qq\.com(?:\/(?:\?.*)?)?$/ then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/TxvideoRebuild_Qiqi.js") with requires_body=true, binary_body_mode=true, timeout=30, tag="腾讯重建·备用通道请求"
+response if ${url} ~= /^https?:\/\/pre\.video\.qq\.com(?:\/(?:\?.*)?)?$/ then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/TxvideoRebuild_Qiqi.js") with requires_body=true, binary_body_mode=true, timeout=30, tag="腾讯重建·备用通道常清"
+response if ${url} ~= /^https?:\/\/(?:config\.ab|tab\.video|tconfig\.ab)\.qq\.com\/tab\/(?:GetTabRemoteConfig|GetTabToggle)(?:\?.*)?$/ then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/TxvideoRebuild_Qiqi.js") with requires_body=true, binary_body_mode=true, timeout=30, tag="腾讯重建·底栏与开关"
 
 [MITM]
-hostname = i.video.qq.com, iacc.qq.com, config.ab.qq.com, tab.video.qq.com
+hostname = i.video.qq.com, iacc.qq.com, config.ab.qq.com, tab.video.qq.com, pre.video.qq.com, tconfig.ab.qq.com
