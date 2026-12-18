@@ -1,6 +1,7 @@
 #!name=腾讯视频净化
 #!desc=去除开屏广告、视频播放前广告、底部的多余 tap 栏、我的页面美化、我的界面顶部广告
 #!author=TG@ZenMoFiShi
+#!icon=https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/35/aa/50/35aa50bd-6472-0c47-0617-f5e724cdd90a/AppIcon-0-0-1x_U007epad-0-1-0-0-sRGB-85-220.png/512x512bb.jpg
 #!loon_version = 3.5.4(1028)
 #!tag=去广告
 
