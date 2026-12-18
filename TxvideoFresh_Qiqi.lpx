@@ -5,6 +5,14 @@
 #!loon_version = 3.5.4(1028)
 #!tag=去广告
 
+[General]
+# HTTPDNS入口先入TUN,再由IP Rewrite精确拒绝,逼腾讯视频回落系统DNS/FakeIP域名通道
+include-tun = 119.29.29.98/32,119.29.29.99/32
+
+[IP Rewrite]
+119.29.29.98 = reject
+119.29.29.99 = reject
+
 [Rule]
 # QUIC绕MITM: 只拦腾讯视频相关域名QUIC,逼回TCP走脚本
 AND,((DOMAIN-SUFFIX,video.qq.com),(PROTOCOL,QUIC)),REJECT
