@@ -1,6 +1,4 @@
-// TxvideoAD ZenmoFeiShi Qx版转Loon (2026-12-18应龍爺要求转换)
-// 原作: TG@ZenMoFiShi, 源: https://raw.githubusercontent.com/ZenmoFeiShi/Qx/refs/heads/main/TxvideoAD.snippet (2026-11-03)
-// 转换说明: 仅加Loon适配层(bodyBytes<->body), 原脚本逻辑一字未改; 与腾讯视频净化七七版二选一, 不要同开
+// 腾讯视频净化 TG@ZenMoFiShi (2026-11-03) Loon版, 原脚本逻辑一字未改, 仅加Loon适配层
 (function ($loonRequest, $loonResponse, $loonDone) {
 var $request = Object.assign({}, $loonRequest, { bodyBytes: $loonRequest.body });
 var $response = typeof $loonResponse === "object" && $loonResponse ? Object.assign({}, $loonResponse, { bodyBytes: $loonResponse.body }) : undefined;
