@@ -1,4 +1,4 @@
-// txfresh-v20261218-v2-noheaders-personalops
+// txfresh-v20261218-v3-splashconfigclose
 // 腾讯视频去广告（抓包重建版）: 依据 2026-12-17 完整抓包 83/84/85/87/96/97 独立开发
 // 目标: 开屏无广告 / 全部轮播消失 / 底栏只留推荐·VIP·个人中心 / 个人中心无广告, 登录前后一致
 // 手段: 请求侧改名拦截广告函数 + 页面请求防缓存(剥校验器) + 响应侧删广告模块(只回body+必要头) + simple_mode底栏 + JCE开屏/贴片清空
@@ -59,6 +59,8 @@ var $done = function (r) {
   // 暂停广告，body tag1.tag1 为包着广告单列表的 simple list
   const JCE_PAUSE_AD = 129196;
   const JCE_SPLASH = 129279;
+  // 广告SDK配置下发(抓包83/97每次冷启动必发): splashConfig.splashAdClose=false/enableHotLaunchSplashAd=true, 此前未处理
+  const JCE_AD_CONFIG = 129513;
   const DROP = {};
 
   function utf8(s) {
@@ -790,11 +792,30 @@ var $done = function (r) {
     for (const x of fs) if ((x.tag === 2 || x.tag === 3 || x.tag === 4) && x.t === 9 && jInt(b, x.vs) > 0) edits.set(x, concat([new Uint8Array(jHeadEnc(x.tag, 9)), jIntEnc(0, 0)]));
     return edits.size ? jRebuild(b, s, e, fs, edits) : null;
   }
+  function fixAdConfig(b, s, e) {
+    const fs = jFields(b, s, e), edits = new Map();
+    for (const x of fs) {
+      if (x.tag !== 1 || (x.t !== 7 && x.t !== 6)) continue;
+      const js = text(b, x.vs + (x.t === 7 ? 4 : 1), x.e);
+      if (!js || js.indexOf("splashAdClose") < 0) continue;
+      let o;
+      try { o = JSON.parse(js); } catch (err) { continue; }
+      const sc = o && o.splashConfig;
+      if (!sc || typeof sc !== "object") continue;
+      if (sc.splashAdClose === true && sc.enableHotLaunchSplashAd === false) continue;
+      sc.splashAdClose = true;
+      sc.enableHotLaunchSplashAd = false;
+      const nb = utf8(JSON.stringify(o)), lb = new Uint8Array(4);
+      put32(lb, 0, nb.length);
+      edits.set(x, concat([new Uint8Array(jHeadEnc(1, 7)), lb, nb]));
+    }
+    return edits.size ? jRebuild(b, s, e, fs, edits) : null;
+  }
   function onJce(raw) {
     const b = raw, n = b.length;
     if (n < 100 || b[0] !== 0x13 || u32(b, 1) !== n || b[n - 1] !== 0x03) return null;
     const cmd = (b[8] << 16) | (b[9] << 8) | b[10];
-    let fix = cmd === JCE_TEEN_CONFIG ? fixTeenConfig : cmd === JCE_PLAY_TIPS ? fixPlayTips : JCE_ROLL_ADS.indexOf(cmd) >= 0 ? fixRollAds : cmd === JCE_PAUSE_AD ? fixPauseAd : cmd === JCE_SPLASH ? fixSplash : null;
+    let fix = cmd === JCE_TEEN_CONFIG ? fixTeenConfig : cmd === JCE_PLAY_TIPS ? fixPlayTips : JCE_ROLL_ADS.indexOf(cmd) >= 0 ? fixRollAds : cmd === JCE_PAUSE_AD ? fixPauseAd : cmd === JCE_SPLASH ? fixSplash : cmd === JCE_AD_CONFIG ? fixAdConfig : null;
     if (!fix) return null;
     const gz = find(b, new Uint8Array([0x1f, 0x8b, 0x08]), 60, Math.min(n, 140));
     if (gz < 4) return null;
