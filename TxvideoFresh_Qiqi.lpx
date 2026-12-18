@@ -20,6 +20,8 @@ AND,((DOMAIN,iacc.qq.com),(PROTOCOL,QUIC)),REJECT
 AND,((DOMAIN,config.ab.qq.com),(PROTOCOL,QUIC)),REJECT
 AND,((DOMAIN,tab.video.qq.com),(PROTOCOL,QUIC)),REJECT
 AND,((DOMAIN,rdelivery.qq.com),(PROTOCOL,QUIC)),REJECT
+# 开屏SDK自有QUIC栈走缓存IP不带域名,域名规则拦不到: 全局拦QUIC/443逼回TCP(其他App自动回落TCP)
+AND,((PROTOCOL,QUIC),(DEST-PORT,443)),REJECT
 # 开屏配置下发(shiply冷启动开屏包,抓包实证路径)
 URL-REGEX,^https://video-mobile-tech-1258344701\.shiply-cdn\.qq\.com/reshub/qqvideo/app_cold_launch_home_splash,REJECT
 

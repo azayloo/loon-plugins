@@ -1,4 +1,4 @@
-// txfresh-v20261218-v3-splashconfigclose
+// txfresh-v20261218-v4-tabtoggle-quic443
 // 腾讯视频去广告（抓包重建版）: 依据 2026-12-17 完整抓包 83/84/85/87/96/97 独立开发
 // 目标: 开屏无广告 / 全部轮播消失 / 底栏只留推荐·VIP·个人中心 / 个人中心无广告, 登录前后一致
 // 手段: 请求侧改名拦截广告函数 + 页面请求防缓存(剥校验器) + 响应侧删广告模块(只回body+必要头) + simple_mode底栏 + JCE开屏/贴片清空
@@ -917,6 +917,34 @@ var $done = function (r) {
     return gz ? gzip(out) : out;
   }
 
+
+  // GetTabToggle开屏开关(抓包97实证: field3 map, value.f2 varint, 2=开1=关推断)
+  const TOGGLE_SET = { iqad_splash_forbid_splash: 2, iqad_splash_hot_splash_show_when_enter_foreground: 1, iqad_splash_pb_request_force_quic: 1, iqad_splash_use_pb_quic_default_ip: 1, iqad_splash_pb_quic_use_cached_ip: 1, iqad_splash_enable_preload_splash_container_view: 1, iqad_splash_enable_quic_preconnect: 1 };
+  function onTabToggle(raw) {
+    let u8 = raw, gz = false;
+    if (u8[0] === 0x1f && u8[1] === 0x8b) { u8 = gunzip(u8); gz = true; }
+    const top = parse(u8, 0, u8.length);
+    if (!top) return null;
+    const edits = new Map();
+    for (const x of top) {
+      if (x.f !== 3 || x.w !== 2) continue;
+      const ef = parse(u8, x.vs, x.e);
+      const k = ef && ef.find(z => z.f === 1 && z.w === 2), v = ef && ef.find(z => z.f === 2 && z.w === 2);
+      const key = k && v ? ascii(u8, k.vs, k.e) : null;
+      if (!key || !Object.prototype.hasOwnProperty.call(TOGGLE_SET, key)) continue;
+      const vf = parse(u8, v.vs, v.e), val = vf && vf.find(z => z.f === 2 && z.w === 0);
+      if (!val || val.v === TOGGLE_SET[key]) continue;
+      const vm = new Map();
+      vm.set(val, concat([ev(16), ev(TOGGLE_SET[key])]));
+      const nv = rebuild(u8, v.vs, v.e, vf, vm);
+      const em = new Map();
+      em.set(v, lenField(2, nv));
+      edits.set(x, lenField(3, rebuild(u8, x.vs, x.e, ef, em)));
+    }
+    const out = rebuild(u8, 0, u8.length, top, edits);
+    if (!out) return null;
+    return gz ? gzip(out) : out;
+  }
   function isGz(b) { return b && b.length > 2 && b[0] === 0x1f && b[1] === 0x8b; }
   function fixHeaders(orig, bodyLen, gzBody) {
     const h = Object.assign({}, orig || {});
@@ -962,6 +990,7 @@ var $done = function (r) {
         if (host === "i.video.qq.com" || host === "api6.poll.video.qq.com") r = onTrpcResponse(b);
         else if (host === "iacc.qq.com") r = onJce(b);
         else if ((host === "config.ab.qq.com" || host === "tab.video.qq.com") && url.split("?")[0].endsWith("/tab/GetTabRemoteConfig")) r = onAbConfig(b);
+        else if ((host === "config.ab.qq.com" || host === "tab.video.qq.com") && url.split("?")[0].endsWith("/tab/GetTabToggle")) r = onTabToggle(b);
       }
       if (r) {
         // 只回body不回headers: 回整套头时App整包丢弃改动(2026-12-18实机轮播/个人广告全在)
