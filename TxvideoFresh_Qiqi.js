@@ -1,4 +1,4 @@
-// txfresh-v20261218-capture-rebuild-loginproof
+// txfresh-v20261218-v2-noheaders-personalops
 // 腾讯视频去广告（抓包重建版）: 依据 2026-12-17 完整抓包 83/84/85/87/96/97 独立开发
 // 目标: 开屏无广告 / 全部轮播消失 / 底栏只留推荐·VIP·个人中心 / 个人中心无广告, 登录前后一致
 // 手段: 请求侧改名拦截广告函数 + 页面请求防缓存(剥校验器) + 响应侧删广告模块(只回body+必要头) + simple_mode底栏 + JCE开屏/贴片清空
@@ -20,8 +20,8 @@ var $done = function (r) {
   const TAB_CUT_WHITELIST = "0;2;4";
   const AD_ANY = ["AdResponseInfo", "InnerAdPromotionEventList", "InnerAdCommonPromotionEventActivityList", "LoadingConfig", "PreloadResourceInfo", "AdFeedInfo"];
   const DROP_MODULES = ["carousel_focus","inner_focus_carousel","focus_carousel","channel_mg_inner_focus_carousel","poster_focus","channel_focus","ad_focus","user_center_ad_middle"];
-  const OP_TITLES = ["荣耀中心","爱玩有礼","福利中心","活动中心","限时活动","抽奖","红包雨"];
-  const KEEP_TITLES = ["帮助反馈","帮助与反馈","观看历史","下载","预约","加追","收藏","订单资产","设备","设置","专属客服"];
+  const OP_TITLES = ["荣耀中心","爱玩有礼","福利中心","活动中心","限时活动","抽奖","红包雨","游戏福利","GOODS商城","免费领绿钻","免费领会员","摸鱼免费玩","个性装扮","我的游戏","草场地订单","我的资产","免流量领会员","领权益送会员","JUMP卡上新","优惠宽带","体育VIP"];
+  const KEEP_TITLES = ["帮助反馈","帮助与反馈","观看历史","下载","预约","加追","收藏","订单资产","设备","设置","专属客服","金币中心","我的金币"];
   const AD_MODULE_IDS = ["outerPaster"];
   const FEED_MODULE_TAGS = ["waterfall_feeds_module_mergeid"];
   const MARKERS = ["AdFeedInfo", "AdResponseInfo", "InnerAd", "LoadingConfig", "PreloadResourceInfo", "GetTabListRsp", "_ad", "teenager_popup_ctrl"].concat(DROP_MODULES).concat(OP_TITLES);
@@ -943,13 +943,10 @@ var $done = function (r) {
         else if ((host === "config.ab.qq.com" || host === "tab.video.qq.com") && url.split("?")[0].endsWith("/tab/GetTabRemoteConfig")) r = onAbConfig(b);
       }
       if (r) {
-        // 响应头与实际body一致 + no-store防脏缓存 + 剥alt-svc防QUIC绕行
-        const h = fixHeaders($response.headers, r.length, isGz(r));
-        h["Cache-Control"] = "no-store";
-        $done({ bodyBytes: toBuf(r), headers: h });
+        // 只回body不回headers: 回整套头时App整包丢弃改动(2026-12-18实机轮播/个人广告全在)
+        $done({ bodyBytes: toBuf(r) });
       } else {
-        const h = stripAltSvc($response.headers);
-        if (h) $done({ headers: h }); else $done({});
+        $done({});
       }
     } catch (e) {
       console.log("txvideo-ad-clean: " + e);

@@ -6,20 +6,12 @@
 #!tag=去广告
 
 [Rule]
-# HTTPDNS直连绕行(抓包见119.29.29.98)
-IP-CIDR,119.29.29.0/24,REJECT,no-resolve
 # QUIC绕MITM: 只拦腾讯视频相关域名QUIC,逼回TCP走脚本
 AND,((DOMAIN-SUFFIX,video.qq.com),(PROTOCOL,QUIC)),REJECT
 AND,((DOMAIN,iacc.qq.com),(PROTOCOL,QUIC)),REJECT
 AND,((DOMAIN,config.ab.qq.com),(PROTOCOL,QUIC)),REJECT
 AND,((DOMAIN,tab.video.qq.com),(PROTOCOL,QUIC)),REJECT
 AND,((DOMAIN,rdelivery.qq.com),(PROTOCOL,QUIC)),REJECT
-# 广告旁路/加速通道(抓包实证,非业务域名)
-DOMAIN,iacc.stgw.qq.com,REJECT
-DOMAIN,tacc.video.qq.com,REJECT
-DOMAIN,v6-accvideo.wns.qq.com,REJECT
-DOMAIN,accvideo.wns.qq.com,REJECT
-DOMAIN,disp-qryapi.3g.qq.com,REJECT
 # 开屏配置下发(shiply冷启动开屏包,抓包实证路径)
 URL-REGEX,^https://video-mobile-tech-1258344701\.shiply-cdn\.qq\.com/reshub/qqvideo/app_cold_launch_home_splash,REJECT
 
