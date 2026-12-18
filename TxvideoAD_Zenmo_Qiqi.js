@@ -1,4 +1,4 @@
-// 腾讯视频净化 TG@ZenMoFiShi (2026-11-03) Loon版, 原脚本逻辑一字未改, 仅加Loon适配层
+// 腾讯视频净化 TG@ZenMoFiShi (2026-11-03) Loon版, Loon适配层; 2026-12-18补轮播运营推广条目清理
 (function ($loonRequest, $loonResponse, $loonDone) {
 var $request = Object.assign({}, $loonRequest, { bodyBytes: $loonRequest.body });
 var $response = typeof $loonResponse === "object" && $loonResponse ? Object.assign({}, $loonResponse, { bodyBytes: $loonResponse.body }) : undefined;
@@ -18,7 +18,8 @@ var $done = function (r) {
   const DROP_MODULES = ["user_center_more_function"];
   const AD_MODULE_IDS = ["outerPaster"];
   const FEED_MODULE_TAGS = ["waterfall_feeds_module_mergeid"];
-  const MARKERS = ["AdFeedInfo", "AdResponseInfo", "InnerAd", "LoadingConfig", "PreloadResourceInfo", "GetTabListRsp", "_ad", "teenager_popup_ctrl"].concat(DROP_MODULES);
+  const PROMO_WORDS = ["下载游戏", "下载抽", "Q币", "爱玩游戏", "首发下载", "下载抽奖", "游戏下载"];
+  const MARKERS = ["AdFeedInfo", "AdResponseInfo", "InnerAd", "LoadingConfig", "PreloadResourceInfo", "GetTabListRsp", "_ad", "teenager_popup_ctrl"].concat(DROP_MODULES, PROMO_WORDS);
   const BLOCK_FUNCS = [
     "/trpc.business_splash.ad_ssp_splash.splashService/GetSplashPreload",
     "/trpc.business_splash.ad_ssp_splash.splashService/GetSplashRealtimePoll",
@@ -355,6 +356,10 @@ var $done = function (r) {
     return !!w && w.some(z => z.f === 2 && z.w === 2 && anyName(b, z.vs, z.e));
   }
   function isAdElement(b, x, kids) {
+    const typeField = kids.find(k => k.f === 2 && k.w === 2 && k.e - k.vs < 64);
+    const typeName = typeField ? ascii(b, typeField.vs, typeField.e) : null;
+    if (typeName && /(^ad_|_ad_|_ad$)/.test(typeName)) return true;
+    if (typeName === "poster_focus_card" && PROMO_WORDS.some(w => find(b, utf8(w), x.vs, x.e) >= 0)) return true;
     for (const k of kids) {
       if (k.w !== 2 || (k.f !== 1 && k.f !== 2 && k.f !== 10)) continue;
       if (k.f === 10 && has("AdFeedInfo", k.vs, k.e) && wrapsAny(b, k)) return true;
