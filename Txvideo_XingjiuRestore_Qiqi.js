@@ -1,4 +1,4 @@
-// txrestore-v20261218-headerfix-noforcepage-quicsuffix
+// txrestore-v20261218-loginfixed-noheaders-bypass
 // 腾讯视频净化 七七版: ZenmoFeiShi/Qx Txvideoad.js 原脚本 + Loon 兼容层 + tv23缓存标识清理/禁止缓存/开屏预加载清理
 // 原脚本为 QX 专用: 读 $request/$response.bodyBytes, $done({bodyBytes})
 // Loon binary_body_mode: body 为 Uint8Array, $done({body:Uint8Array}); 不映射则 bodyBytes 为 undefined, 脚本永远空转
@@ -390,11 +390,12 @@ var $done = function (r) {
     if (f2 && f2.e - f2.vs > 3 && f2.e - f2.vs < 64) {
       const t = ascii(b, f2.vs, f2.e), id = f1 ? ascii(b, f1.vs, f1.e) : null;
       if (t && DROP_MODULES.indexOf(t) >= 0) return true;
-      if (t && id !== null && /^[a-z0-9_]+$/.test(t) && /(^ad_|_ad_|_ad$)/.test(t) && (id === "" || /\.\d+\.\d+$/.test(id))) return true;
+      if (t && id !== null && /^[a-z0-9_]+$/.test(t) && /(^ad_|_ad_|_ad$|^mod_ad|adfeed$)/.test(t) && (id === "" || /\.\d+\.\d+$/.test(id) || /^(?:ad_block_|mod_ad)/.test(id))) return true;
+      if (id && /^(?:ad_block_\d+|mod_adfeed)$/.test(id) && has("AdFeedInfo", x.vs, x.e)) return true;
     }
     if ((!f1 || f1.e === f1.vs || AD_MODULE_IDS.indexOf(ascii(b, f1.vs, f1.e)) >= 0) && has("AdFeedInfo", x.vs, x.e) && adAtPath(b, kids)) return true;
-    const f6 = kids.find(k => k.f === 6 && k.w === 2);
-    if (f6 && FEED_MODULE_TAGS.indexOf(ascii(b, f6.vs, f6.e)) >= 0 && has("AdFeedInfo", x.vs, x.e) && adOnlyAtPath(b, kids)) return true;
+    if (adOnlyAtPath(b, kids)) return true;
+    if (x.f === 1 && adBlock(b, kids)) return true;
     return false;
   }
   function tabFix(b, x) {
@@ -420,6 +421,8 @@ var $done = function (r) {
     }
     if (!drop.size) return null;
     const edits = new Map();
+    const ver = vf.find(r => r.f === 4 && r.w === 2), vold = ver ? ascii(b, ver.vs, ver.e) : null;
+    if (vold && /^\d{6,}$/.test(vold)) edits.set(ver, lenField(4, utf8(vold.slice(0, -5) + "02468")));
     let idx = 0;
     for (const it of items) {
       if (drop.has(it)) { edits.set(it, DROP); continue; }
@@ -472,11 +475,9 @@ var $done = function (r) {
       if (f5) {
         const edits = new Map();
         for (const x of top) if (x.w === 2 && x !== f5 && find(b, AD_FEED, x.vs, x.e) >= 0) edits.set(x, DROP);
-        if (edits.size) {
-          const nb = rebuild(b, s, e, top, edits);
-          if (nb) { indexMarkers(nb, 0, nb.length); const c = clean(nb, 0, nb.length, 0); return c || nb; }
-          return nb;
-        }
+        const cf5 = clean(b, f5.vs, f5.e, 1);
+        if (cf5) edits.set(f5, lenField(5, cf5));
+        if (edits.size) return rebuild(b, s, e, top, edits);
       }
     }
     return clean(b, s, e, 0);
@@ -551,11 +552,8 @@ var $done = function (r) {
     if (total !== e - s || s + 16 + hl > e) return null;
     const rfunc = frameFunc(u8, s + 16, s + 16 + hl);
     if (rfunc && CORE_FUNC.test(rfunc)) return null;
-    if (isAdFunc(rfunc)) { const out = u8.slice(s, s + 16 + hl); put32(out, 4, out.length); return out; }
     indexMarkers(u8, s + 16 + hl, e);
-    let body = transform(u8, s + 16 + hl, e);
-    if (!body) body = dropWalk(u8, s + 16 + hl, e, 0);
-    else { const nb = dropWalk(body, 0, body.length, 0); if (nb) body = nb; }
+    const body = transform(u8, s + 16 + hl, e);
     if (!body) return null;
     const out = concat([u8.subarray(s, s + 16 + hl), body]);
     put32(out, 4, out.length);
@@ -581,9 +579,7 @@ var $done = function (r) {
     }
     if (p === u8.length && parts.length > 1) return changed ? (gz ? gzip(concat(parts)) : concat(parts)) : null;
     indexMarkers(u8, 0, u8.length);
-    let body = has(null, 0, u8.length) ? transform(u8, 0, u8.length) : null;
-    if (!body) body = dropWalk(u8, 0, u8.length, 0);
-    else { const nb = dropWalk(body, 0, body.length, 0); if (nb) body = nb; }
+    const body = has(null, 0, u8.length) ? transform(u8, 0, u8.length) : null;
     if (!body) return null;
     return gz ? gzip(body) : body;
   }
@@ -613,12 +609,19 @@ var $done = function (r) {
       return gz ? gzip(out) : out;
     }
     if (CORE_FUNC.test(func)) return null;
-    const dropped = dropWalk(u8, fr.he, u8.length, 0);
-    const base = dropped ? concat([u8.subarray(0, fr.he), dropped]) : u8.slice();
-    if (dropped) put32(base, 4, base.length);
-    const n = bustJson(base, base, fr.he, base.length);
-    if (!dropped && !n) return null;
-    return gz ? gzip(base) : base;
+    if (!/(getMVLPage|getNaviPage|GetChannelList)/.test(func)) return null;
+    const key = utf8("data_identifier"), kp = find(u8, key, fr.he, u8.length);
+    if (kp < 0) return null;
+    const out = u8.slice();
+    let q = kp + key.length;
+    while (q < out.length && (out[q] < 48 || out[q] > 57)) q++;
+    const st = q;
+    while (q < out.length && out[q] >= 48 && out[q] <= 57) q++;
+    if (q <= st) return null;
+    const id = utf8(("0000000000000000000" + Date.now()).slice(-(q - st)));
+    if (id.length !== q - st) return null;
+    out.set(id, st);
+    return gz ? gzip(out) : out;
   }
 
   function jHead(b, p) {
@@ -781,20 +784,16 @@ var $done = function (r) {
     return jRebuild(b, s, e, fs, edits);
   }
   function fixSplash(b, s, e) {
-    try {
-      const fs = jFields(b, s, e), edits = new Map();
-      for (const x of fs) if (x.t === 9) edits.set(x, concat([new Uint8Array(jHeadEnc(x.tag, 9)), jIntEnc(0, 0)]));
-      const r = jRebuild(b, s, e, fs, edits);
-      if (r) return r;
-    } catch (err) {}
-    return new Uint8Array([0x0b]);
+    if (find(b, utf8("ad_splash"), s, e) < 0 && find(b, utf8("SpaServerData"), s, e) < 0) return null;
+    const fs = jFields(b, s, e), edits = new Map();
+    for (const x of fs) if ((x.tag === 2 || x.tag === 3 || x.tag === 4) && x.t === 9 && jInt(b, x.vs) > 0) edits.set(x, concat([new Uint8Array(jHeadEnc(x.tag, 9)), jIntEnc(0, 0)]));
+    return edits.size ? jRebuild(b, s, e, fs, edits) : null;
   }
   function onJce(raw) {
     const b = raw, n = b.length;
     if (n < 100 || b[0] !== 0x13 || u32(b, 1) !== n || b[n - 1] !== 0x03) return null;
     const cmd = (b[8] << 16) | (b[9] << 8) | b[10];
     let fix = cmd === JCE_TEEN_CONFIG ? fixTeenConfig : cmd === JCE_PLAY_TIPS ? fixPlayTips : JCE_ROLL_ADS.indexOf(cmd) >= 0 ? fixRollAds : cmd === JCE_PAUSE_AD ? fixPauseAd : cmd === JCE_SPLASH ? fixSplash : null;
-    if (!fix && (find(b, utf8("splash"), 0, n) >= 0 || find(b, utf8("preload"), 0, n) >= 0 || find(b, utf8("预加载"), 0, n) >= 0)) fix = fixSplash;
     if (!fix) return null;
     const gz = find(b, new Uint8Array([0x1f, 0x8b, 0x08]), 60, Math.min(n, 140));
     if (gz < 4) return null;
@@ -823,17 +822,22 @@ var $done = function (r) {
     try { o = JSON.parse(js); } catch (x) { return null; }
     if (!o || typeof o !== "object" || Array.isArray(o)) return null;
     const fc = o.feature_config && typeof o.feature_config === "object" ? o.feature_config : {};
-    if (o.enable === 1 && fc.enable === 1 && fc.tab_bar_cut_enable === 1 && fc.tab_bar_cut_whitelist === TAB_CUT_WHITELIST) return null;
+    if (o.enable === 1 && o.setting_enable === 1 && fc.enable === 1 && fc.tab_bar_cut_enable === 1 && fc.tab_bar_cut_whitelist === TAB_CUT_WHITELIST) return null;
     fc.enable = 1;
     fc.tab_bar_cut_enable = 1;
     fc.tab_bar_cut_whitelist = TAB_CUT_WHITELIST;
+    const lc = o.launch_config && typeof o.launch_config === "object" ? o.launch_config : {};
+    lc.enable = 1; lc.delay_create_tab_enable = 1;
+    if (typeof lc.delay_create_tab_whitelist !== "string") lc.delay_create_tab_whitelist = "";
     o.enable = 1;
+    o.setting_enable = 1;
+    o.launch_config = lc;
     o.feature_config = fc;
     return JSON.stringify(o);
   }
 
   function simpleModeJson() {
-    return JSON.stringify({ enable: 1, launch_config: { enable: 1, delay_create_tab_enable: 1, delay_create_tab_whitelist: "" }, feature_config: { enable: 1, tab_bar_cut_enable: 1, tab_bar_cut_whitelist: TAB_CUT_WHITELIST } });
+    return JSON.stringify({ enable: 1, setting_enable: 1, launch_config: { enable: 1, delay_create_tab_enable: 1, delay_create_tab_whitelist: "" }, feature_config: { enable: 1, tab_bar_cut_enable: 1, tab_bar_cut_whitelist: TAB_CUT_WHITELIST } });
   }
   function simpleModeEntry() {
     const v = concat([lenField(1, utf8(simpleModeJson())), ev(16), ev(11276), lenField(4, utf8(SIMPLE_KEY))]);
@@ -912,32 +916,15 @@ var $done = function (r) {
       if (!isResp) {
         const b = (host === "i.video.qq.com" || host === "api6.poll.video.qq.com") ? toU8($request.bodyBytes) : null;
         const r = b && b.length ? onTrpcRequest(b) : null;
-        if (r) $done({ bodyBytes: toBuf(r), headers: fixHeaders($request.headers, r.length, isGz(r)) });
+        if (r) $done({ bodyBytes: toBuf(r) });
         else $done({});
         return;
       }
       if (host === "rdelivery.qq.com") {
         const s = typeof $response.body === "string" ? $response.body : "";
-        let o = null;
-        try {
-          const j = JSON.parse(s);
-          let ch = false;
-          const walk = v => {
-            if (!v || typeof v !== "object") return;
-            for (const k in v) {
-              if (k === "tab_gray" && v[k] === true) { v[k] = false; ch = true; }
-              else if (/(^|_)(ad|ads|splash|popup|banner|carousel|promotion|promo|pendant|kandian|reward|creative|slot)(_|$)/i.test(k) && (v[k] === true || v[k] === 1 || v[k] === "1")) { v[k] = typeof v[k] === "boolean" ? false : 0; ch = true; }
-              else if (/(cache|preload|prefetch)/i.test(k) && !/(download|offline)/i.test(k) && (v[k] === true || v[k] === 1 || v[k] === "1")) { v[k] = typeof v[k] === "boolean" ? false : 0; ch = true; }
-              else walk(v[k]);
-            }
-          };
-          walk(j);
-          if (ch) o = JSON.stringify(j);
-        } catch (err) {
-          o = /"tab_gray"\s*:\s*true/.test(s) ? s.replace(/("tab_gray"\s*:\s*)true/, "$1false") : null;
-        }
-        if (o) $done({ body: o, headers: fixHeaders($response.headers, utf8(o).length, false) });
-        else { const sh = stripAltSvc($response.headers); $done(sh ? { headers: sh } : {}); }
+        const o = /"tab_gray"\s*:\s*true/.test(s) ? s.replace(/("tab_gray"\s*:\s*)true/, "$1false") : null;
+        if (o) $done({ body: o });
+        else $done({});
         return;
       }
       const b = toU8($response.bodyBytes);
@@ -947,8 +934,8 @@ var $done = function (r) {
         else if (host === "iacc.qq.com") r = onJce(b);
         else if (host === "config.ab.qq.com" && url.split("?")[0].endsWith("/tab/GetTabRemoteConfig")) r = onAbConfig(b);
       }
-      if (r) $done({ bodyBytes: toBuf(r), headers: fixHeaders($response.headers, r.length, isGz(r)) });
-      else { const sh = stripAltSvc($response.headers); $done(sh ? { headers: sh } : {}); }
+      if (r) $done({ bodyBytes: toBuf(r) });
+      else $done({});
     } catch (e) {
       console.log("txvideo-ad-clean: " + e);
       $done({});
