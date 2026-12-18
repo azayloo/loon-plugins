@@ -412,6 +412,7 @@ var $done = function (r) {
       const nb = utf8(t);
       for (let p = s; (p = find(b, nb, p, e)) >= 0; p += nb.length) {
         if (t === "下载" && p >= s + 6 && text(b, p - 6, p) === "立即") continue;
+        if (t === "下载" && p + nb.length + 6 <= e && text(b, p + nb.length, p + nb.length + 6) === "应用") continue; // 京东卡「下载应用」是广告按钮,非下载入口,不触发保留(2026-12-18定向修复)
         return true;
       }
     }
