@@ -6,6 +6,12 @@
 #!tag = 去广告
 
 [Rule]
+DOMAIN-KEYWORD,httpdns,REJECT
+DOMAIN-KEYWORD,amdc,REJECT
+DOMAIN-KEYWORD,edgequery,REJECT
+IP-CIDR,119.29.29.98/32,REJECT,no-resolve
+AND,((DEST-PORT,4482),(PROTOCOL,TCP)),REJECT
+AND,((DEST-PORT,8086),(PROTOCOL,TCP)),REJECT
 DOMAIN,httpdns.alicdn.com,REJECT
 DOMAIN,amdc.m.youku.com,REJECT
 DOMAIN,cad.youku.com,REJECT
@@ -42,10 +48,9 @@ AND,((DOMAIN,un-acs.youku.com),(PROTOCOL,QUIC)),REJECT
 AND,((DOMAIN,push.m.youku.com),(PROTOCOL,QUIC)),REJECT
 
 [Script]
-request if ${url} ~= /^https?:\/\/acs\.youku\.com\/gw\/mtop\.youku\.(pisp\.scripts\.get|xspace\.play\.position\.preload\.query|xspace\.poplayer\.position\.query)/i then reject_dict(200)
-response if ${url} ~= /^https?:\/\/acs\.youku\.com\/gw\/mtop\.youku\.(haidai\.lantern\.appconfig\.get|columbus\.(gateway\.new\.execute|home\.feed|home\.query|uc\.query|ycp\.query)|soku\.yksearch|huluwa\.dispatcher\.youthmode\.config2)/i then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/YoukuClean_Qiqi.js") with tag="优酷底栏与广告", timeout=60, requires_body=true
-response if ${url} ~= /^https?:\/\/un-acs\.youku\.com\/gw\/mtop\.youku\.play\.ups\.appinfo\.get/i then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/YoukuClean_Qiqi.js") with tag="优酷开屏广告", timeout=60, requires_body=true
+request if ${url} ~= /^https?:\/\/(acs\.youku\.com|acs\.m\.taobao\.com)\/gw\/mtop\.youku\.(pisp\.scripts\.get|xspace\.play\.position\.preload\.query|xspace\.poplayer\.position\.query)/i then reject_dict(200)
+response if ${url} ~= /^https?:\/\/(acs\.youku\.com|un-acs\.youku\.com|acs\.m\.taobao\.com)\/gw\//i then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/YoukuClean_Qiqi.js") with tag="优酷底栏与广告", timeout=60, requires_body=true
 response if ${url} ~= /^https?:\/\/push\.m\.youku\.com\/collect-api\/get_push_interval_config_wx/i then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/YoukuClean_Qiqi.js") with tag="优酷弹窗", timeout=60, requires_body=true
 
 [Mitm]
-hostname = acs.youku.com, un-acs.youku.com, push.m.youku.com
+hostname = acs.youku.com, acs.m.taobao.com, un-acs.youku.com, push.m.youku.com
