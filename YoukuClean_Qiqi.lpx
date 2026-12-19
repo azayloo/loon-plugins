@@ -19,9 +19,14 @@ DOMAIN,da.mmarket.com,REJECT
 DOMAIN,mssdk.volces.com,REJECT
 DOMAIN,appsdk.soku.com,REJECT
 DOMAIN,liangcang-material.alicdn.com,REJECT
+DOMAIN,adx-core.youku.com,REJECT
+DOMAIN,adx-open-service.youku.com,REJECT
+AND,((DOMAIN,acs.youku.com),(PROTOCOL,QUIC)),REJECT
+AND,((DOMAIN,un-acs.youku.com),(PROTOCOL,QUIC)),REJECT
+AND,((DOMAIN,push.m.youku.com),(PROTOCOL,QUIC)),REJECT
 
 [Script]
-response if ${url} ~= /^https?:\/\/(acs\.m\.youku\.com|gw\.alicdn\.com|api\.mobile\.youku\.com|acs\.m\.taobao\.com)\//i then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/YoukuClean_Qiqi.js") with tag="优酷底栏与广告", timeout=60, requires_body=true
+response if ${url} ~= /^https?:\/\/(acs\.youku\.com|un-acs\.youku\.com|push\.m\.youku\.com|acs\.m\.youku\.com|api\.mobile\.youku\.com)\//i then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/YoukuClean_Qiqi.js") with tag="优酷底栏与广告", timeout=60, requires_body=true
 
 [Mitm]
-hostname = acs.m.youku.com, api.mobile.youku.com
+hostname = acs.youku.com, un-acs.youku.com, push.m.youku.com, acs.m.youku.com, api.mobile.youku.com
