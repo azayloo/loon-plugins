@@ -6,6 +6,7 @@
 #!tag = 去广告
 
 [Rule]
+DOMAIN,httpdns.alicdn.com,REJECT
 DOMAIN,cad.youku.com,REJECT
 DOMAIN,youku-crm-product.youku.com,REJECT
 DOMAIN,mobads.baidu.com,REJECT
