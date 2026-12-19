@@ -1,7 +1,7 @@
-// YoukuClean_Qiqi.js 自建：底栏删短剧/淘好片 + 明文广告字段清除
-// 底栏接口 acs.youku.com/gw/mtop.youku.haidai.lantern.appconfig.get
-// 2026-12-19 深查：bottomTabList 项只有 type 字段（HOME首页/DONGTAI短剧/SEARCH淘好片/
-// VIP_MEMBER会员/NEW_UCENTER我的），无 name/title，旧判定按名称/id 漏删。改为 type 白名单。
+// YoukuClean_Qiqi.js 自建：底栏删短剧/淘好片 + 特定接口广告字段清除
+// 2026-12-19：脚本只命中 appconfig/信息流/搜索/开屏/弹窗特定 mtop 接口（lpx 正则收窄），
+// 不再对 acs 全域响应递归删字段，避免误伤响应致 App 回退默认广告。
+// 底栏 bottomTabList 项只有 type：HOME首页/DONGTAI短剧/SEARCH淘好片/VIP_MEMBER会员/NEW_UCENTER我的
 const KEEP_TYPES = ["HOME", "VIP_MEMBER", "NEW_UCENTER"];
 const BAD_TABS = ["短剧", "淘好片"];
 const BAD_IDS = ["dongtai", "shortdrama", "short_drama", "duanju", "taohaopian", "tao_hao_pian"];
@@ -40,8 +40,13 @@ function clean(v) {
   return v;
 }
 try {
+  const url = ($request && $request.url) || "";
   const obj = JSON.parse($response.body);
-  $done({ body: JSON.stringify(cleanBottom(clean(obj))) });
+  if (/appconfig\.get/i.test(url)) {
+    $done({ body: JSON.stringify(cleanBottom(obj)) });
+  } else {
+    $done({ body: JSON.stringify(cleanBottom(clean(obj))) });
+  }
 } catch (e) {
   $done({});
 }
