@@ -1,5 +1,5 @@
 #!name = 优酷净化·七七版
-#!desc = 隐藏底栏短剧/淘好片，只留首页/会员/我的；拦截开屏/信息流广告投放与素材、百度/快手/神马/百川广告SDK。加密请求类广告清不了。保登录/播放/搜索/会员。需MITM+证书信任，更新后杀App冷启动两次。
+#!desc = 隐藏底栏短剧/淘好片，只留首页/会员/我的；个人中心清推广只留登录/历史/下载/收藏/设置；拦截开屏/信息流广告投放与素材、百度/快手/神马/百川广告SDK。加密请求类广告清不了。保登录/播放/搜索/会员。需MITM+证书信任，更新后杀App冷启动两次。
 #!author = Qiqi
 #!icon = https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/14/f1/87/14f187ba-ac46-bfea-5b8a-19c36a8ac072/AppIcon-0-0-1x_U007emarketing-0-9-0-85-220.png/512x512bb.jpg
 #!system = iOS
@@ -46,11 +46,15 @@ DOMAIN,adx-open-service.youku.com,REJECT
 AND,((DOMAIN,acs.youku.com),(PROTOCOL,QUIC)),REJECT
 AND,((DOMAIN,un-acs.youku.com),(PROTOCOL,QUIC)),REJECT
 AND,((DOMAIN,push.m.youku.com),(PROTOCOL,QUIC)),REJECT
+AND,((DOMAIN,acs.m.taobao.com),(PROTOCOL,QUIC)),REJECT
+
+[Rewrite]
+request if ${url} ~= /^https?:\/\/(acs\.youku\.com|acs\.m\.taobao\.com)\/(gw|h5)\/mtop\.youku\.(pisp\.scripts\.get|xspace\.play\.position\.preload\.query|xspace\.poplayer\.position\.query)/i then reject_dict(200)
 
 [Script]
-request if ${url} ~= /^https?:\/\/(acs\.youku\.com|acs\.m\.taobao\.com)\/gw\/mtop\.youku\.(pisp\.scripts\.get|xspace\.play\.position\.preload\.query|xspace\.poplayer\.position\.query)/i then reject_dict(200)
-response if ${url} ~= /^https?:\/\/(acs\.youku\.com|un-acs\.youku\.com|acs\.m\.taobao\.com)\/gw\//i then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/YoukuClean_Qiqi.js") with tag="优酷底栏与广告", timeout=60, requires_body=true
+response if ${url} ~= /^https?:\/\/(acs\.youku\.com|un-acs\.youku\.com|acs\.m\.taobao\.com)\/(gw|h5)\//i then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/YoukuClean_Qiqi.js") with tag="优酷底栏与广告", timeout=60, requires_body=true
+response if ${url} ~= /^https?:\/\/api\.mobile\.youku\.com\//i then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/YoukuClean_Qiqi.js") with tag="优酷个人中心", timeout=60, requires_body=true
 response if ${url} ~= /^https?:\/\/push\.m\.youku\.com\/collect-api\/get_push_interval_config_wx/i then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/YoukuClean_Qiqi.js") with tag="优酷弹窗", timeout=60, requires_body=true
 
 [Mitm]
-hostname = acs.youku.com, acs.m.taobao.com, un-acs.youku.com, push.m.youku.com
+hostname = acs.youku.com, acs.m.taobao.com, un-acs.youku.com, push.m.youku.com, api.mobile.youku.com
