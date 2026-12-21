@@ -22,14 +22,14 @@ DOMAIN-KEYWORD,mquic-,REJECT
 
 [Script]
 # 原始 MT.js 与 Quantumult X / Surge / Loon 脚本 API 通用（$request、$response、$done），无需修改
-http-response ^https?:\/\/apimobile\.meituan\.com\/aggroup\/indexTab script-path=https://raw.githubusercontent.com/ZenmoFeiShi/Qx/refs/heads/main/MT.js,requires-body=true,timeout=10,enable=true,tag=美团-首页金刚位
-http-response ^https?:\/\/feedguess\.meituan\.com\/lycoris\/scene\/(gwc_feed1_2265|personalcenter_2154)(\?|$) script-path=https://raw.githubusercontent.com/ZenmoFeiShi/Qx/refs/heads/main/MT.js,requires-body=true,timeout=10,enable=true,tag=美团-推荐信息流
-http-response ^https?:\/\/mt-personalcenter\.meituan\.com\/usercenter\/display script-path=https://raw.githubusercontent.com/ZenmoFeiShi/Qx/refs/heads/main/MT.js,requires-body=true,timeout=10,enable=true,tag=美团-我的页
-http-response ^https?:\/\/apimobile\.meituan\.com\/group\/v1\/deal\/searchpage\/defaultword script-path=https://raw.githubusercontent.com/ZenmoFeiShi/Qx/refs/heads/main/MT.js,requires-body=true,timeout=10,enable=true,tag=美团-搜索默认词
-http-response ^https?:\/\/apimobile\.meituan\.com\/group\/v1\/deal\/searchpage\/hotword\/city\/divide\/hotrecommend\/ script-path=https://raw.githubusercontent.com/ZenmoFeiShi/Qx/refs/heads/main/MT.js,requires-body=true,timeout=10,enable=true,tag=美团-搜索热词
-http-response ^https?:\/\/assistify\.meituan\.com\/assistant\/getAppClientHornConfig script-path=https://raw.githubusercontent.com/ZenmoFeiShi/Qx/refs/heads/main/MT.js,requires-body=true,timeout=10,enable=true,tag=美团-AI技能
-http-response ^https?:\/\/mop\.meituan\.com\/mop\/entry\/shoppingCartEntry script-path=https://raw.githubusercontent.com/ZenmoFeiShi/Qx/refs/heads/main/MT.js,requires-body=true,timeout=10,enable=true,tag=美团-购物车Banner
-http-response ^https?:\/\/mop\.meituan\.com\/api\/entryModule\/startupPicture script-path=https://raw.githubusercontent.com/ZenmoFeiShi/Qx/refs/heads/main/MT.js,requires-body=true,timeout=10,enable=true,tag=美团-开屏图
+http-response ^https?:\/\/apimobile\.meituan\.com\/aggroup\/indexTab script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/MeituanClean_Qiqi.js,requires-body=true,timeout=10,enable=true,tag=美团-首页金刚位
+http-response ^https?:\/\/feedguess\.meituan\.com\/lycoris\/scene\/(gwc_feed1_2265|personalcenter_2154)(\?|$) script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/MeituanClean_Qiqi.js,requires-body=true,timeout=10,enable=true,tag=美团-推荐信息流
+http-response ^https?:\/\/mt-personalcenter\.meituan\.com\/usercenter\/display script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/MeituanClean_Qiqi.js,requires-body=true,timeout=10,enable=true,tag=美团-我的页
+http-response ^https?:\/\/apimobile\.meituan\.com\/group\/v1\/deal\/searchpage\/defaultword script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/MeituanClean_Qiqi.js,requires-body=true,timeout=10,enable=true,tag=美团-搜索默认词
+http-response ^https?:\/\/apimobile\.meituan\.com\/group\/v1\/deal\/searchpage\/hotword\/city\/divide\/hotrecommend\/ script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/MeituanClean_Qiqi.js,requires-body=true,timeout=10,enable=true,tag=美团-搜索热词
+http-response ^https?:\/\/assistify\.meituan\.com\/assistant\/getAppClientHornConfig script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/MeituanClean_Qiqi.js,requires-body=true,timeout=10,enable=true,tag=美团-AI技能
+http-response ^https?:\/\/mop\.meituan\.com\/mop\/entry\/shoppingCartEntry script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/MeituanClean_Qiqi.js,requires-body=true,timeout=10,enable=true,tag=美团-购物车Banner
+http-response ^https?:\/\/mop\.meituan\.com\/api\/entryModule\/startupPicture script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/MeituanClean_Qiqi.js,requires-body=true,timeout=10,enable=true,tag=美团-开屏图
 
 [MitM]
 hostname = apimobile.meituan.com,feedguess.meituan.com,mt-personalcenter.meituan.com,mop.meituan.com,assistify.meituan.com
