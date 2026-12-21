@@ -19,17 +19,26 @@ DOMAIN,shark-wm.sankuai.com,REJECT
 DOMAIN,shark.dianping.com,REJECT
 # mquic-*.meituan.com（等价的 DOMAIN-WILDCARD 写法需 Loon 3.5.3 build 1008+）
 DOMAIN-KEYWORD,mquic-,REJECT
+DOMAIN,httpdnsmultiapi.meituan.com,REJECT
+DOMAIN,httpdnsmultiapivip.meituan.com,REJECT
+DOMAIN,httpdns.meituan.com,REJECT
+DOMAIN,httpdnsvip.meituan.com,REJECT
+DOMAIN,dnspod.meituan.httpdns.qcloud.com,REJECT
+DOMAIN,dnspod.meituan.httpdns.start.qcloud.com,REJECT
+
+[Rewrite]
+^https?:\/\/(httpdns|httpdnsvip|httpdnsmultiapi|httpdnsmultiapivip)\.meituan\.com\/ reject
 
 [Script]
 # 原始 MT.js 与 Quantumult X / Surge / Loon 脚本 API 通用（$request、$response、$done），无需修改
-http-response ^https?:\/\/apimobile\.meituan\.com\/aggroup\/indexTab script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/MeituanClean_Qiqi.js,requires-body=true,timeout=10,enable=true,tag=美团-首页金刚位
-http-response ^https?:\/\/feedguess\.meituan\.com\/lycoris\/scene\/(gwc_feed1_2265|personalcenter_2154)(\?|$) script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/MeituanClean_Qiqi.js,requires-body=true,timeout=10,enable=true,tag=美团-推荐信息流
-http-response ^https?:\/\/mt-personalcenter\.meituan\.com\/usercenter\/display script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/MeituanClean_Qiqi.js,requires-body=true,timeout=10,enable=true,tag=美团-我的页
-http-response ^https?:\/\/apimobile\.meituan\.com\/group\/v1\/deal\/searchpage\/defaultword script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/MeituanClean_Qiqi.js,requires-body=true,timeout=10,enable=true,tag=美团-搜索默认词
-http-response ^https?:\/\/apimobile\.meituan\.com\/group\/v1\/deal\/searchpage\/hotword\/city\/divide\/hotrecommend\/ script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/MeituanClean_Qiqi.js,requires-body=true,timeout=10,enable=true,tag=美团-搜索热词
-http-response ^https?:\/\/assistify\.meituan\.com\/assistant\/getAppClientHornConfig script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/MeituanClean_Qiqi.js,requires-body=true,timeout=10,enable=true,tag=美团-AI技能
-http-response ^https?:\/\/mop\.meituan\.com\/mop\/entry\/shoppingCartEntry script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/MeituanClean_Qiqi.js,requires-body=true,timeout=10,enable=true,tag=美团-购物车Banner
-http-response ^https?:\/\/mop\.meituan\.com\/api\/entryModule\/startupPicture script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/MeituanClean_Qiqi.js,requires-body=true,timeout=10,enable=true,tag=美团-开屏图
+http-response ^https?:\/\/apimobile\.meituan\.com\/aggroup\/indexTab script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/MeituanJinghuaFix_Qiqi.js,requires-body=true,timeout=10,enable=true,tag=美团-首页金刚位
+http-response ^https?:\/\/feedguess\.meituan\.com\/lycoris\/scene\/(gwc_feed1_2265|personalcenter_2154)(\?|$) script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/MeituanJinghuaFix_Qiqi.js,requires-body=true,timeout=10,enable=true,tag=美团-推荐信息流
+http-response ^https?:\/\/mt-personalcenter\.meituan\.com\/usercenter\/display script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/MeituanJinghuaFix_Qiqi.js,requires-body=true,timeout=10,enable=true,tag=美团-我的页
+http-response ^https?:\/\/apimobile\.meituan\.com\/group\/v1\/deal\/searchpage\/defaultword script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/MeituanJinghuaFix_Qiqi.js,requires-body=true,timeout=10,enable=true,tag=美团-搜索默认词
+http-response ^https?:\/\/apimobile\.meituan\.com\/group\/v1\/deal\/searchpage\/hotword\/city\/divide\/hotrecommend\/ script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/MeituanJinghuaFix_Qiqi.js,requires-body=true,timeout=10,enable=true,tag=美团-搜索热词
+http-response ^https?:\/\/assistify\.meituan\.com\/assistant\/getAppClientHornConfig script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/MeituanJinghuaFix_Qiqi.js,requires-body=true,timeout=10,enable=true,tag=美团-AI技能
+http-response ^https?:\/\/mop\.meituan\.com\/mop\/entry\/shoppingCartEntry script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/MeituanJinghuaFix_Qiqi.js,requires-body=true,timeout=10,enable=true,tag=美团-购物车Banner
+http-response ^https?:\/\/mop\.meituan\.com\/api\/entryModule\/startupPicture script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/MeituanJinghuaFix_Qiqi.js,requires-body=true,timeout=10,enable=true,tag=美团-开屏图
 
 [MitM]
-hostname = apimobile.meituan.com,feedguess.meituan.com,mt-personalcenter.meituan.com,mop.meituan.com,assistify.meituan.com
+hostname = apimobile.meituan.com,feedguess.meituan.com,mt-personalcenter.meituan.com,mop.meituan.com,assistify.meituan.com,httpdns.meituan.com,httpdnsvip.meituan.com,httpdnsmultiapi.meituan.com,httpdnsmultiapivip.meituan.com
