@@ -1,25 +1,27 @@
-#!name = 美团去广告修复版
-#!desc = MT-Clean 修复：放行 HTTPDNS 域名与全部 IP 直连（原版拦截致美团报网络不佳打不开），保留埋点拦截与广告位脚本；脚本走 jsDelivr 镜像
-#!author = Qiqi
+#!name = 美团去广告
+#!desc = 屏蔽美团埋点/HTTPDNS/聚合广告域名与广告服务器 IP，并去除首页金刚位、推荐流、开屏图、购物车 Banner、AI 技能、搜索默认词与热词等广告位
+#!author = TG@ZenMoFiShi / Loon 移植
+#!homepage = https://google.com
 #!tag = 去广告,美团
 #!type = normal
+#!system = 
 #!loon_version=3.5.1
 #!icon=https://cdn.jsdelivr.net/gh/luestr/IconResource@main/App_icon/120px/MeiTuanItakeaway.png
-#!date = 2026-12-21
+#!date = 2026-10-27
 
 [Rule]
-# 埋点拦截（保留）
+# ---------- 域名拦截：广告 / 埋点 / HTTPDNS ----------
 DOMAIN,shark-mt.meituan.com,REJECT
 DOMAIN,shark-default.meituan.com,REJECT
 DOMAIN,shark-dp.meituan.com,REJECT
 DOMAIN,shark-ps.meituan.com,REJECT
 DOMAIN,shark-wm.sankuai.com,REJECT
 DOMAIN,shark.dianping.com,REJECT
+# mquic-*.meituan.com（等价的 DOMAIN-WILDCARD 写法需 Loon 3.5.3 build 1008+）
 DOMAIN-KEYWORD,mquic-,REJECT
-# HTTPDNS 域名与 IP 直连全部放行：原版拦截腾讯 HTTPDNS 服务器
-# 致美团无法解析、报网络不佳
 
 [Script]
+# 原始 MT.js 与 Quantumult X / Surge / Loon 脚本 API 通用（$request、$response、$done），无需修改
 http-response ^https?:\/\/apimobile\.meituan\.com\/aggroup\/indexTab script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/MeituanClean_Qiqi.js,requires-body=true,timeout=10,enable=true,tag=美团-首页金刚位
 http-response ^https?:\/\/feedguess\.meituan\.com\/lycoris\/scene\/(gwc_feed1_2265|personalcenter_2154)(\?|$) script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/MeituanClean_Qiqi.js,requires-body=true,timeout=10,enable=true,tag=美团-推荐信息流
 http-response ^https?:\/\/mt-personalcenter\.meituan\.com\/usercenter\/display script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/MeituanClean_Qiqi.js,requires-body=true,timeout=10,enable=true,tag=美团-我的页
