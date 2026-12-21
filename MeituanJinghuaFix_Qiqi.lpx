@@ -1,0 +1,35 @@
+#!name = 美团净化
+#!desc = 屏蔽美团埋点/HTTPDNS/聚合广告域名与广告服务器 IP，并去除首页金刚位、推荐流、开屏图、购物车 Banner、AI 技能、搜索默认词与热词等广告位
+#!author = TG@ZenMoFiShi / Loon 移植
+#!homepage = https://google.com
+#!tag = 去广告,美团
+#!type = normal
+#!system = 
+#!loon_version=3.5.1
+#!icon=https://raw.githubusercontent.com/luestr/IconResource/main/App_icon/120px/MeiTuanItakeaway.png
+#!date = 2026-10-27
+
+[Rule]
+# ---------- 域名拦截：广告 / 埋点 / HTTPDNS ----------
+DOMAIN,shark-mt.meituan.com,REJECT
+DOMAIN,shark-default.meituan.com,REJECT
+DOMAIN,shark-dp.meituan.com,REJECT
+DOMAIN,shark-ps.meituan.com,REJECT
+DOMAIN,shark-wm.sankuai.com,REJECT
+DOMAIN,shark.dianping.com,REJECT
+# mquic-*.meituan.com（等价的 DOMAIN-WILDCARD 写法需 Loon 3.5.3 build 1008+）
+DOMAIN-KEYWORD,mquic-,REJECT
+
+[Script]
+# 原始 MT.js 与 Quantumult X / Surge / Loon 脚本 API 通用（$request、$response、$done），无需修改
+http-response ^https?:\/\/apimobile\.meituan\.com\/aggroup\/indexTab script-path=https://raw.githubusercontent.com/ZenmoFeiShi/Qx/refs/heads/main/MT.js,requires-body=true,timeout=10,enable=true,tag=美团-首页金刚位
+http-response ^https?:\/\/feedguess\.meituan\.com\/lycoris\/scene\/(gwc_feed1_2265|personalcenter_2154)(\?|$) script-path=https://raw.githubusercontent.com/ZenmoFeiShi/Qx/refs/heads/main/MT.js,requires-body=true,timeout=10,enable=true,tag=美团-推荐信息流
+http-response ^https?:\/\/mt-personalcenter\.meituan\.com\/usercenter\/display script-path=https://raw.githubusercontent.com/ZenmoFeiShi/Qx/refs/heads/main/MT.js,requires-body=true,timeout=10,enable=true,tag=美团-我的页
+http-response ^https?:\/\/apimobile\.meituan\.com\/group\/v1\/deal\/searchpage\/defaultword script-path=https://raw.githubusercontent.com/ZenmoFeiShi/Qx/refs/heads/main/MT.js,requires-body=true,timeout=10,enable=true,tag=美团-搜索默认词
+http-response ^https?:\/\/apimobile\.meituan\.com\/group\/v1\/deal\/searchpage\/hotword\/city\/divide\/hotrecommend\/ script-path=https://raw.githubusercontent.com/ZenmoFeiShi/Qx/refs/heads/main/MT.js,requires-body=true,timeout=10,enable=true,tag=美团-搜索热词
+http-response ^https?:\/\/assistify\.meituan\.com\/assistant\/getAppClientHornConfig script-path=https://raw.githubusercontent.com/ZenmoFeiShi/Qx/refs/heads/main/MT.js,requires-body=true,timeout=10,enable=true,tag=美团-AI技能
+http-response ^https?:\/\/mop\.meituan\.com\/mop\/entry\/shoppingCartEntry script-path=https://raw.githubusercontent.com/ZenmoFeiShi/Qx/refs/heads/main/MT.js,requires-body=true,timeout=10,enable=true,tag=美团-购物车Banner
+http-response ^https?:\/\/mop\.meituan\.com\/api\/entryModule\/startupPicture script-path=https://raw.githubusercontent.com/ZenmoFeiShi/Qx/refs/heads/main/MT.js,requires-body=true,timeout=10,enable=true,tag=美团-开屏图
+
+[MitM]
+hostname = apimobile.meituan.com,feedguess.meituan.com,mt-personalcenter.meituan.com,mop.meituan.com,assistify.meituan.com
