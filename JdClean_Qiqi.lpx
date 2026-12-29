@@ -12,7 +12,7 @@ DOMAIN,sh.jd.com,REJECT
 DOMAIN-SUFFIX,mars.jd.com,REJECT
 
 [Script]
-response if ${url} ~= /^https?:\/\/api\.m\.jd\.com\/client\.action\?(?:[^&]*&)*functionId=(?:basicConfig|uniformRecommend9?|welcomeHome|xview2Config|cornerCarousel|getBubbleInfo|getBubbleFrequencyRuleInfo|start)(?:&|$)/i then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/JdClean_Qiqi.js") with tag="京东净化", timeout=60, requires_body=true
+response if ${url} ~= /^https?:\/\/api\.m\.jd\.com\/client\.action/i then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/JdClean_Qiqi.js") with tag="京东净化", timeout=60, requires_body=true
 
 [MITM]
 hostname = api.m.jd.com
