@@ -106,6 +106,16 @@ try {
   } else if (url.includes("/views_plt")) {
     if (obj?.kv_pair) ["activity_tab","cloud_cinema","vip_fixed_card"].forEach(k=>delete obj.kv_pair[k]);
     if (Array.isArray(obj?.cards)) obj.cards = obj.cards.filter(i => !adAlias(i.alias_name) && !/vip_promotion|play_ad|water_fall_like|funny_short|play_around|play_vertical/.test(i.alias_name||""));
+  } else if (url.includes("/views_search")) {
+    // 搜索页顶部横幅/列表广告：ad_trueview、ad_mobile_flow、search_mid_text_ad 等，保搜索历史/热搜/结果
+    if (obj?.base?.statistics?.ad_str) delete obj.base.statistics.ad_str;
+    if (Array.isArray(obj?.cards)) {
+      obj.cards = obj.cards.filter(c => !adAlias(c.alias_name));
+      for (const c of obj.cards) {
+        if (Array.isArray(c.blocks)) c.blocks = c.blocks.filter(b => b?.buttons?.[0]?.id !== "ad" && !adAlias(b.alias_name));
+        if (Array.isArray(c.items)) c.items = c.items.filter(i => !adAlias(i.alias_name) && i?.buttons?.[0]?.id !== "ad");
+      }
+    }
   } else if (url.includes("/views_home") || url.includes("/waterfall") || url.includes("/views_category")) {
     // 首页大屏推荐(focus) + 信息流广告
     if (obj?.base?.statistics?.ad_str) delete obj.base.statistics.ad_str;
