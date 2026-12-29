@@ -1,5 +1,5 @@
 #!name = 京东净化·七七版
-#!desc = 去开屏/首页信息流广告卡/悬浮抽奖/气泡红包/营销弹窗，保登录/搜索/商品/购物车/下单/支付。前提：JS脚本/复写/MitM开关全开、证书信任；更新后杀App冷启动两次。
+#!desc = 去开屏/首页信息流广告卡/悬浮抽奖/气泡红包/弹窗/挂件/底栏角标/营销弹窗，保登录/搜索/商品/购物车/下单/支付。前提：JS脚本/复写/MitM开关全开、证书信任；更新后杀App冷启动两次。
 #!author = Qiqi
 #!system = iOS
 #!tag = 去广告
@@ -12,7 +12,8 @@ DOMAIN,sh.jd.com,REJECT
 DOMAIN-SUFFIX,mars.jd.com,REJECT
 
 [Script]
-response if ${url} ~= /^https?:\/\/api\.m\.jd\.com\/client\.action/i then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/JdClean_Qiqi.js") with tag="京东净化", timeout=60, requires_body=true
+response if ${url} ~= /^https?:\/\/((beta-)?api\.m\.jd\.com|api-ai\.jd\.com)\/(client\.action|api)/i then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/JdClean_Qiqi.js") with tag="京东净化", timeout=60, requires_body=true
+response if ${url} ~= /^https?:\/\/storage\.360buyimg\.com\/xview\/[^?#]+\.json/i then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/JdClean_Qiqi.js") with tag="京东净化XView", timeout=60, requires_body=true
 
 [MITM]
-hostname = api.m.jd.com
+hostname = api.m.jd.com, beta-api.m.jd.com, api-ai.jd.com, storage.360buyimg.com
