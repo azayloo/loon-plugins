@@ -5,7 +5,29 @@ let body = $response.body;
 if (!body) $done({});
 try {
   let obj = JSON.parse(body);
-  const adAlias = (a) => !!a && /(^|_)(ad|ads)(_|$)|ad_mobile|ad_trueview|focus|vip_opr|banner_ad|promotion/.test(a);
+  const adAlias = (a) => !!a && /(^|_)(ad|ads|advertise|advertising|advertisement|commercial|ppc|sponsor|sponsored|marketing)(_|$)|ad_mobile|ad_trueview|focus|vip_opr|banner_ad|promotion/.test(String(a).toLowerCase());
+  const nonEmpty = (v) => v != null && v !== "" && v !== false && v !== 0 && !(Array.isArray(v) && !v.length) && !(typeof v === "object" && !Object.keys(v).length);
+  const isAdItem = (i) => {
+    if (!i || typeof i !== "object" || Array.isArray(i)) return false;
+    if (adAlias(i.alias_name || i.alias)) return true;
+    if (["block_321", "block_415", "block_416"].includes(i.block_name)) return true;
+    if (Array.isArray(i.buttons) && i.buttons.some(b => b?.id === "ad")) return true;
+    if (i.is_ad === true || i.is_ad === 1 || i.is_ad === "1" || i.isAd === true) return true;
+    if (typeof i.ad_label === "string" && i.ad_label.includes("广告")) return true;
+    if (["ad_info", "advertiser", "advertisement", "ad_data", "ad_content"].some(k => nonEmpty(i[k]))) return true;
+    const t = String(i.card_type || i.item_type || i.type || "").toLowerCase();
+    if (/(^|_)(ad|ads|advertise|commercial|ppc|sponsor)(_|$)/.test(t)) return true;
+    return false;
+  };
+  const deepClean = (o, depth) => {
+    if (depth > 15 || !o || typeof o !== "object") return o;
+    if (Array.isArray(o)) return o.filter(i => !isAdItem(i)).map(i => deepClean(i, depth + 1));
+    for (const k of Object.keys(o)) {
+      if (k === "ad_str") { delete o[k]; continue; }
+      o[k] = deepClean(o[k], depth + 1);
+    }
+    return o;
+  };
 
 
   const cleanBottom = (root) => {
@@ -106,26 +128,9 @@ try {
   } else if (url.includes("/views_plt")) {
     if (obj?.kv_pair) ["activity_tab","cloud_cinema","vip_fixed_card"].forEach(k=>delete obj.kv_pair[k]);
     if (Array.isArray(obj?.cards)) obj.cards = obj.cards.filter(i => !adAlias(i.alias_name) && !/vip_promotion|play_ad|water_fall_like|funny_short|play_around|play_vertical/.test(i.alias_name||""));
-  } else if (url.includes("/views_search")) {
-    // 搜索页顶部横幅/列表广告：ad_trueview、ad_mobile_flow、search_mid_text_ad 等，保搜索历史/热搜/结果
-    if (obj?.base?.statistics?.ad_str) delete obj.base.statistics.ad_str;
-    if (Array.isArray(obj?.cards)) {
-      obj.cards = obj.cards.filter(c => !adAlias(c.alias_name));
-      for (const c of obj.cards) {
-        if (Array.isArray(c.blocks)) c.blocks = c.blocks.filter(b => b?.buttons?.[0]?.id !== "ad" && !adAlias(b.alias_name));
-        if (Array.isArray(c.items)) c.items = c.items.filter(i => !adAlias(i.alias_name) && i?.buttons?.[0]?.id !== "ad");
-      }
-    }
-  } else if (url.includes("/views_home") || url.includes("/waterfall") || url.includes("/views_category")) {
-    // 首页大屏推荐(focus) + 信息流广告
-    if (obj?.base?.statistics?.ad_str) delete obj.base.statistics.ad_str;
-    if (Array.isArray(obj?.cards)) {
-      obj.cards = obj.cards.filter(c => !adAlias(c.alias_name));
-      for (const c of obj.cards) {
-        if (Array.isArray(c.blocks)) c.blocks = c.blocks.filter(b => !["block_321","block_415","block_416"].includes(b.block_name) && b?.buttons?.[0]?.id !== "ad" && !adAlias(b.alias_name));
-        if (Array.isArray(c.items)) c.items = c.items.filter(i => !adAlias(i.alias_name) && i?.buttons?.[0]?.id !== "ad");
-      }
-    }
+  } else if (url.includes("/views_search") || url.includes("/views_home") || url.includes("/waterfall") || url.includes("/views_category")) {
+    // 首页/分类/搜索信息流广告递归深清：任意层级 alias/广告字段/广告按钮命中即删，保正文/分页/搜索历史
+    obj = deepClean(obj, 0);
   }
   $done({body: JSON.stringify(obj)});
 } catch (e) { $done({}); }
