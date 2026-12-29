@@ -1,0 +1,18 @@
+#!name = 京东净化·七七版
+#!desc = 去开屏/首页信息流广告卡/悬浮抽奖/气泡红包/营销弹窗，保登录/搜索/商品/购物车/下单/支付。前提：JS脚本/复写/MitM开关全开、证书信任；更新后杀App冷启动两次。
+#!author = Qiqi
+#!system = iOS
+#!tag = 去广告
+
+[Rule]
+DOMAIN-SUFFIX,dsp.jd.com,REJECT
+DOMAIN-SUFFIX,jzt.jd.com,REJECT
+DOMAIN,x.jd.com,REJECT
+DOMAIN,sh.jd.com,REJECT
+DOMAIN-SUFFIX,mars.jd.com,REJECT
+
+[Script]
+response if ${url} ~= /^https?:\/\/api\.m\.jd\.com\/client\.action\?(?:[^&]*&)*functionId=(?:basicConfig|uniformRecommend9?|welcomeHome|xview2Config|cornerCarousel|getBubbleInfo|getBubbleFrequencyRuleInfo|start)(?:&|$)/i then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/JdClean_Qiqi.js") with tag="京东净化", timeout=60, requires_body=true
+
+[MITM]
+hostname = api.m.jd.com
