@@ -1,0 +1,25 @@
+#!name = 中国电信净化
+#!desc = 去开屏/弹窗/首页推广（轮播、奖励卡、悬浮、精选信息流推广），保登录、话费流量、账单、套餐、充值。镜像 fmz200/wool_scripts ChinaTelecom（2026-11-11）+ zirawell/R-Store 189（2026-09-07）审计合并；appgo.189.cn/appupdates.189.cn 未拦（怕误伤核心），appgoad.189.cn 上游警告可能影响部分功能，异常先停用本插件验证。未实机验证。
+#!author = fmz200 / zirawell，镜像 Qiqi
+#!homepage = https://github.com/fmz200/wool_scripts
+#!icon = https://cdn.jsdelivr.net/gh/fmz200/wool_scripts@main/icons/apps/ChinaTelecom.png
+#!tag = 去广告,中国电信
+#!loon_version = 3.5.1
+#!date = 2026-12-30
+
+[Rule]
+DOMAIN,ad.21cn.com,REJECT
+DOMAIN,ad.k.21cn.com,REJECT
+DOMAIN,admarket.21cn.com,REJECT
+DOMAIN,adshows.21cn.com,REJECT
+DOMAIN,appgoad.189.cn,REJECT
+IP-CIDR,122.229.8.47/32,REJECT,no-resolve
+IP-CIDR,122.229.29.89/32,REJECT,no-resolve
+
+[Rewrite]
+request if ${url} ~= /^https?:\/\/cloud\.189\.cn\/include\/splash\//i then reject(404)
+request if ${url} ~= /^https?:\/\/zt-app\.go189\.cn\/zt-app\/welcome\/.*?Animation/i then reject_img(200)
+request if ${url} ~= /^https?:\/\/appkefu\.189\.cn(:\d+)?\/query\/myWallet\//i then reject_dict(200)
+
+[MitM]
+hostname = cloud.189.cn, zt-app.go189.cn, appkefu.189.cn
