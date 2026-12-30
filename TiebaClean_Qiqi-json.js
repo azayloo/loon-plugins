@@ -94,9 +94,7 @@ if (typeof $response !== "undefined" && $response.body) {
     }
     if (obj.ad_stlog_switch === "1") obj.ad_stlog_switch = "0";
     if (obj.lcs_strategy && obj.lcs_strategy.conn_conf === "0") obj.lcs_strategy.conn_conf = "1";
-    if (Array.isArray(obj.index_tab_info)) obj.index_tab_info = obj.index_tab_info.filter(t => t.show_type !== "1" && t.activity_scene_id == null);
-    if (Array.isArray(obj.new_index_tab_info)) obj.new_index_tab_info = obj.new_index_tab_info.filter(t => t.show_type !== "1");
-    // 顶栏 tab 名恢复正常显示：不再把有料/直播等 tab_name 置空，只去广告不删 tab 名
+    // 顶栏 tab 全部保留（推荐/有料/直播/关注等名称与入口都恢复）：show_type/activity_scene_id 是正常 tab 字段，过滤会误删到只剩推荐；只去广告不动顶栏
     doneBody();
   } else if (url.includes("/c/u/user/profile")) {
     removeProfileBadges(obj.user);
