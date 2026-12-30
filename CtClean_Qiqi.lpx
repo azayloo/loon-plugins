@@ -25,5 +25,8 @@ request if ${url} ~= /^https?:\/\/zt-app\.go189\.cn\/zt-app\/welcome\//i then re
 request if ${url} ~= /^https?:\/\/zt-app\.go189\.cn\/.*(live|popup|banner|advert|promotion|splash)/i then reject(200)
 request if ${url} ~= /^https?:\/\/appkefu\.189\.cn(:\d+)?\/query\/myWallet\//i then reject_dict(200)
 
+[Script]
+response if ${url} ~= /^https?:\/\/(zt-app\.go189\.cn|cloud\.189\.cn|appkefu\.189\.cn)/i then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/CtClean_Qiqi.js") with tag="ct-clean", requires_body=true
+
 [MitM]
 hostname = cloud.189.cn, zt-app.go189.cn, appkefu.189.cn, appupdates.189.cn
