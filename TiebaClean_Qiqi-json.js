@@ -68,22 +68,35 @@ if (typeof $response !== "undefined" && $response.body) {
   if (!obj) { $done({}); }
   else if (url.includes("/c/s/sync")) {
     if (obj.floating_icon) obj.floating_icon = null;
-    if (obj.advertisement_config && obj.advertisement_config.advertisement_str) obj.advertisement_config = null;
+    if (obj.advertisement_config) obj.advertisement_config = null;
+    // 底栏小卖部：sync 下发的 tab 配置里按名称/tab_code 通用过滤（字段名未实证，递归扫数组项）
+    const isShopTab = t => {
+      if (!t || typeof t !== "object" || Array.isArray(t)) return false;
+      for (const k of ["tab_name", "title", "name", "text", "label"]) if (typeof t[k] === "string" && t[k].includes("小卖部")) return true;
+      const code = String(t.tab_code || t.code || "").toLowerCase();
+      return ["shop", "store", "mall", "commerce", "xiaomaibu", "shopping"].includes(code);
+    };
+    const stripShop = node => {
+      if (Array.isArray(node)) {
+        for (let i = node.length - 1; i >= 0; i--) { if (isShopTab(node[i])) node.splice(i, 1); else stripShop(node[i]); }
+      } else if (node && typeof node === "object") {
+        for (const k of Object.keys(node)) {
+          if (k.includes("小卖部")) { delete node[k]; continue; }
+          stripShop(node[k]);
+        }
+      }
+    };
+    stripShop(obj);
     if (obj.cloud_control_data_info && obj.cloud_control_data_info.common_config && obj.cloud_control_data_info.common_config.external_abtest_switch) obj.cloud_control_data_info.common_config.external_abtest_switch = null;
-    if (obj.config && Array.isArray(obj.config.switch)) for (const s of obj.config.switch) if (["platform_csj_init", "platform_ks_init", "platform_gdt_init", "platform_baidu_bqt_init", "platform_jy_init", "platform_ubix_init", "platform_hw_init", "ad_baichuan_open"].includes(s.name) && "type" in s && s.type !== "0") s.type = "0";
-    if (obj.screen_fill_data_result) {
-      if (obj.screen_fill_data_result.screen_fill_advertisement_bear_switch === "1") obj.screen_fill_data_result.screen_fill_advertisement_bear_switch = "0";
-      if (obj.screen_fill_data_result.screen_fill_advertisement_plj_cpc_switch === "1") obj.screen_fill_data_result.screen_fill_advertisement_plj_cpc_switch = "0";
-      if (obj.screen_fill_data_result.screen_fill_advertisement_plj_switch === "1") obj.screen_fill_data_result.screen_fill_advertisement_plj_switch = "0";
+    if (obj.config && Array.isArray(obj.config.switch)) for (const s of obj.config.switch) if ((["platform_csj_init", "platform_ks_init", "platform_gdt_init", "platform_baidu_bqt_init", "platform_jy_init", "platform_ubix_init", "platform_hw_init", "ad_baichuan_open"].includes(s.name) || /splash|screen_fill|advertisement/.test(String(s.name || ""))) && "type" in s && s.type !== "0") s.type = "0";
+    if (obj.screen_fill_data_result && typeof obj.screen_fill_data_result === "object") {
+      for (const k of Object.keys(obj.screen_fill_data_result)) if (k.endsWith("_switch") && obj.screen_fill_data_result[k] === "1") obj.screen_fill_data_result[k] = "0";
     }
     if (obj.ad_stlog_switch === "1") obj.ad_stlog_switch = "0";
     if (obj.lcs_strategy && obj.lcs_strategy.conn_conf === "0") obj.lcs_strategy.conn_conf = "1";
     if (Array.isArray(obj.index_tab_info)) obj.index_tab_info = obj.index_tab_info.filter(t => t.show_type !== "1" && t.activity_scene_id == null);
     if (Array.isArray(obj.new_index_tab_info)) obj.new_index_tab_info = obj.new_index_tab_info.filter(t => t.show_type !== "1");
-    for (const key of ["index_tab_info", "new_index_tab_info"]) if (Array.isArray(obj[key])) for (const t of obj[key]) {
-      if (cur.hideTopMaterial && t.tab_code === "material" && "tab_name" in t) t.tab_name = " ";
-      if (cur.hideTopLive && t.tab_code === "live" && "tab_name" in t) t.tab_name = " ";
-    }
+    // 顶栏 tab 名恢复正常显示：不再把有料/直播等 tab_name 置空，只去广告不删 tab 名
     doneBody();
   } else if (url.includes("/c/u/user/profile")) {
     removeProfileBadges(obj.user);

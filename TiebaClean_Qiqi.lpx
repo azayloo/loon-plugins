@@ -1,5 +1,5 @@
 #!name = 贴吧净化
-#!desc=帖内/信息流广告屏蔽+我的页精简（镜像 nekosayax/TiebaLite 2026-12-28，自动签到默认关）
+#!desc=开屏/帖内/信息流广告屏蔽+底栏小卖部过滤+我的页精简（镜像 nekosayax/TiebaLite 2026-12-28，2026-12-30 修开屏/小卖部/顶栏 tab 名，自动签到默认关）
 #!author=nekosayax
 #!icon=https://cdn.jsdelivr.net/gh/nekosayax/TiebaLite@main/icon/tieba.png
 #!loon_version=3.5.1(983)
@@ -53,12 +53,15 @@ DOMAIN-SUFFIX,mobads-logs.baidu.com,REJECT
 DOMAIN-SUFFIX,cpro.baidu.com,REJECT
 DOMAIN-SUFFIX,pos.baidu.com,REJECT
 DOMAIN-SUFFIX,eclick.baidu.com,REJECT
+DOMAIN-SUFFIX,cbjs.baidu.com,REJECT
+DOMAIN-SUFFIX,cpro2.baidu.com,REJECT
 DOMAIN,180.76.76.200,REJECT-DROP
 IP-CIDR,180.76.76.200/32,REJECT-DROP,no-resolve
 
 [Rewrite]
-response if ${url} ~= /^https?:\/\/(?:tiebac|c\.tieba)\.baidu\.com\/c\/f\/ad\/getSplashAd$/ then response.json.jq("if .error_code == 0 then .error_code = 2230209 | if has(\"data\") then .data = null end end")
-response if ${url} ~= /^https?:\/\/(?:tiebac|c\.tieba)\.baidu\.com\/tiebaads\/commonbatch\?[^#]*adcmd=/ then response.json.jq("if .error_code == 0 and (.res.ad | type) == \"array\" and (.res.ad | length) > 0 then .res.ad = [] end")
+request if ${url} ~= /^https?:\/\/(?:tiebac|c\.tieba)\.baidu\.com\/c\/f\/ad\/getSplashAd(?:\?|$)/ then reject_dict(200)
+response if ${url} ~= /^https?:\/\/(?:tiebac|c\.tieba)\.baidu\.com\/c\/f\/ad\/getSplashAd(?:\?[^#]*)?$/ then response.json.jq("if .error_code == 0 then .error_code = 2230209 | if has(\"data\") then .data = null end end")
+response if ${url} ~= /^https?:\/\/(?:tiebac|c\.tieba)\.baidu\.com\/tiebaads\/commonbatch(?:\?[^#]*)?$/ then response.json.jq("(if (.res.ad | type) == \"array\" then .res.ad = [] end) | (if (.data.ad | type) == \"array\" then .data.ad = [] end) | (if (.ad | type) == \"array\" then .ad = [] end)")
 response if ${url} ~= /^https?:\/\/(?:tiebac|c\.tieba)\.baidu\.com\/c\/f\/pb\/picpage$/ then response.json.jq("if (.recom_live_list | type) == \"array\" and (.recom_live_list | length) > 0 then .recom_live_list = [] end")
 response if ${url} ~= /^https?:\/\/(?:tiebac|c\.tieba)\.baidu\.com\/c\/f\/frs\/page$/ then response.json.jq("(if (.live_fuse_forum | type) == \"array\" and (.live_fuse_forum | length) > 0 then .live_fuse_forum = [] end) | (if .activityhead.is_ad then .activityhead = {} end) | (if (.thread_list | type) == \"array\" and (.thread_list | length) > 0 then .thread_list |= map(select(.ala_info? == null)) end) | (if (.forum.banner_list.app | type) == \"array\" then .forum.banner_list.app |= map(if (.goods_info | type) == \"array\" and (.goods_info | length) > 0 then .goods_info = [] end) end)")
 response if ${url} ~= /^https?:\/\/(?:tiebac|c\.tieba)\.baidu\.com\/c\/f\/frs\/threadlist$/ then response.json.jq("if (.banner_list.app | type) == \"array\" then .banner_list.app |= map(if (.goods_info | type) == \"array\" and (.goods_info | length) > 0 then .goods_info = [] end) end")
