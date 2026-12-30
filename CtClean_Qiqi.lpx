@@ -1,5 +1,5 @@
 #!name = 中国电信净化
-#!desc = 修复版：恢复搜索（appgo.189.cn 是业务/搜索网关，不再整域拦，改为脚本清洗推广字段+按路径拒广告）；开屏投放 appupdates.189.cn 整域拦+第三方广告SDK域名拦；保登录、话费流量、账单、套餐、充值、搜索。已缓存开屏素材需清App缓存后冷启动。未实机验证。
+#!desc = v2版（学移动精准清洗+旧式脚本语法确保命中）：恢复搜索（appgo.189.cn 是业务/搜索网关，不再整域拦，改为脚本清洗推广字段+按路径拒广告）；开屏投放 appupdates.189.cn 整域拦+第三方广告SDK域名拦；保登录、话费流量、账单、套餐、充值、搜索。已缓存开屏素材需清App缓存后冷启动。未实机验证。
 #!author = fmz200 / zirawell / FireLv，镜像 Qiqi
 #!homepage = https://github.com/fmz200/wool_scripts
 #!icon = https://cdn.jsdelivr.net/gh/fmz200/wool_scripts@main/icons/apps/ChinaTelecom.png
@@ -13,6 +13,8 @@ DOMAIN,ad.k.21cn.com,REJECT
 DOMAIN,admarket.21cn.com,REJECT
 DOMAIN,adshows.21cn.com,REJECT
 DOMAIN,appgoad.189.cn,REJECT
+DOMAIN,bigdata-behaviordata.189.cn,REJECT
+DOMAIN,collect.ux.21cn.com,REJECT
 DOMAIN,appupdates.189.cn,REJECT
 DOMAIN-SUFFIX,pangolin-sdk-toutiao.com,REJECT
 DOMAIN,api-access.pangolin-sdk-toutiao.com,REJECT
@@ -29,7 +31,7 @@ request if ${url} ~= /^https?:\/\/(zt-app\.go189\.cn|appgo\.189\.cn)\/(?!.*searc
 request if ${url} ~= /^https?:\/\/appkefu\.189\.cn(:\d+)?\/query\/myWallet\//i then reject_dict(200)
 
 [Script]
-response if ${url} ~= /^https?:\/\/(zt-app\.go189\.cn|cloud\.189\.cn|appkefu\.189\.cn|appgo\.189\.cn)/i then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/CtClean_Qiqi.js") with tag="ct-clean", requires_body=true
+http-response ^https?://(zt-app\.go189\.cn|cloud\.189\.cn|appkefu\.189\.cn|appgo\.189\.cn)/ script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/CtClean_Qiqi.js,requires-body=true,timeout=30,enable=true,tag=中国电信-净化
 
 [MitM]
 hostname = cloud.189.cn, zt-app.go189.cn, appkefu.189.cn, appupdates.189.cn, appgo.189.cn
