@@ -1,5 +1,5 @@
 #!name = 中国电信净化
-#!desc = 彻底版：去开屏/弹窗/直播/首页推广（轮播、奖励卡、悬浮、精选信息流），只留核心。开屏+弹窗投放配置 appupdates.189.cn/actives/multiactiveiosclient.json（FireLv 2026-09-19 抓包实证）整域拦；appgo.189.cn 首页推广网关整域拦（zirawell 上游同拦）；保登录、话费流量、账单、套餐、充值（未碰 189.cn 主域与业务域）。异常先停用本插件验证。未实机验证。
+#!desc = 修复版：恢复搜索（appgo.189.cn 是业务/搜索网关，不再整域拦，改为脚本清洗推广字段+按路径拒广告）；开屏投放 appupdates.189.cn 整域拦+第三方广告SDK域名拦；保登录、话费流量、账单、套餐、充值、搜索。已缓存开屏素材需清App缓存后冷启动。未实机验证。
 #!author = fmz200 / zirawell / FireLv，镜像 Qiqi
 #!homepage = https://github.com/fmz200/wool_scripts
 #!icon = https://cdn.jsdelivr.net/gh/fmz200/wool_scripts@main/icons/apps/ChinaTelecom.png
@@ -13,20 +13,23 @@ DOMAIN,ad.k.21cn.com,REJECT
 DOMAIN,admarket.21cn.com,REJECT
 DOMAIN,adshows.21cn.com,REJECT
 DOMAIN,appgoad.189.cn,REJECT
-DOMAIN,appgo.189.cn,REJECT
 DOMAIN,appupdates.189.cn,REJECT
+DOMAIN-SUFFIX,pangolin-sdk-toutiao.com,REJECT
+DOMAIN,api-access.pangolin-sdk-toutiao.com,REJECT
+DOMAIN,mi.gdt.qq.com,REJECT
+DOMAIN,pgdt.ugdtimg.com,REJECT
 IP-CIDR,122.229.8.47/32,REJECT,no-resolve
 IP-CIDR,122.229.29.89/32,REJECT,no-resolve
 
 [Rewrite]
-request if ${url} ~= /^https?:\/\/appupdates\.189\.cn\/actives\//i then reject(200)
+request if ${url} ~= /^https?:\/\/appupdates\.189\.cn\//i then reject(200)
 request if ${url} ~= /^https?:\/\/cloud\.189\.cn\/include\/splash\//i then reject(404)
 request if ${url} ~= /^https?:\/\/zt-app\.go189\.cn\/zt-app\/welcome\//i then reject_img(200)
-request if ${url} ~= /^https?:\/\/zt-app\.go189\.cn\/.*(live|popup|banner|advert|promotion|splash)/i then reject(200)
+request if ${url} ~= /^https?:\/\/(zt-app\.go189\.cn|appgo\.189\.cn)\/(?!.*search).*(splash|popup|banner|advert|promotion|welcome)/i then reject(200)
 request if ${url} ~= /^https?:\/\/appkefu\.189\.cn(:\d+)?\/query\/myWallet\//i then reject_dict(200)
 
 [Script]
-response if ${url} ~= /^https?:\/\/(zt-app\.go189\.cn|cloud\.189\.cn|appkefu\.189\.cn)/i then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/CtClean_Qiqi.js") with tag="ct-clean", requires_body=true
+response if ${url} ~= /^https?:\/\/(zt-app\.go189\.cn|cloud\.189\.cn|appkefu\.189\.cn|appgo\.189\.cn)/i then script("https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/CtClean_Qiqi.js") with tag="ct-clean", requires_body=true
 
 [MitM]
-hostname = cloud.189.cn, zt-app.go189.cn, appkefu.189.cn, appupdates.189.cn
+hostname = cloud.189.cn, zt-app.go189.cn, appkefu.189.cn, appupdates.189.cn, appgo.189.cn

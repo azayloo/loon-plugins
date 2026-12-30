@@ -24,9 +24,14 @@ function clean(v) {
   }
   return v;
 }
-let body = $response.body;
-try {
-  const obj = JSON.parse(body);
-  const out = JSON.stringify(clean(obj));
-  $done(out === body ? {} : { body: out });
-} catch (e) { $done({}); }
+const url = (typeof $request !== 'undefined' && $request.url) || '';
+if (/search|sousuo/i.test(url)) {
+  $done({});
+} else {
+  const body = $response.body;
+  try {
+    const obj = JSON.parse(body);
+    const out = JSON.stringify(clean(obj));
+    $done(out === body ? {} : { body: out });
+  } catch (e) { $done({}); }
+}
