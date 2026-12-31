@@ -8,6 +8,11 @@
 
 [Rule]
 DOMAIN,adtrack.xiaojukeji.com,REJECT
+DOMAIN,gwp.xiaojukeji.com,REJECT
+DOMAIN,gwpgz.diditaxi.com.cn,REJECT
+URL-REGEX,^https://htwkop(-st)?\.xiaojukeji\.com(:443)?/gateway\?api=cms\.htw\.delivery\.batch,REJECT
+URL-REGEX,^https://freight\.xiaojukeji\.com/gateway\?api=freight\.d\.core\.multiDisplay,REJECT
+URL-REGEX,^https://daijia\.kuaidadi\.com(:443)?/gateway\?api=(prado\.cms\.|lj\.cos\.p\.popup),REJECT
 URL-REGEX,^https?://res\.xiaojukeji\.com/resapi/activity/(getRuled|getPreload|getPasMultiNotices|xpget),REJECT
 URL-REGEX,^https?://img-ys011\.didistatic\.com/static/ad_oss/,REJECT
 URL-REGEX,^https?://hd\.xiaojukeji\.com/d,REJECT
@@ -18,6 +23,8 @@ http-response ^https://common\.diditaxi\.com\.cn/common/v5/usercenter/(layout|me
 http-response ^https://res\.xiaojukeji\.com/resapi/activity/(mget|xpget) script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/DiDiClean_Qiqi.js,requires-body=true,timeout=30,enable=true,tag=滴滴-开屏弹窗
 
 http-response ^https://api\.udache\.com/gulfstream/porsche/v\d/(dache_homepage_layout|bronze/pinchengle_homepage_layout) script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/DiDiClean_Qiqi.js,requires-body=true,timeout=30,enable=true,tag=滴滴-打车首页净化
+http-response ^https://as\.xiaojukeji\.com/ep/as/toggles script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/DiDiClean_Qiqi.js,requires-body=true,timeout=30,enable=true,tag=滴滴-开关净化
+http-response ^https://htwkop\.xiaojukeji\.com(:443)?/gateway\?api=hm\.fa\.(querySellCardSummary|queryWelfareCenter) script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/DiDiClean_Qiqi.js,requires-body=true,timeout=30,enable=true,tag=滴滴-福利净化
 
 [MitM]
-hostname = conf.diditaxi.com.cn, common.diditaxi.com.cn, res.xiaojukeji.com, api.udache.com
+hostname = conf.diditaxi.com.cn, common.diditaxi.com.cn, res.xiaojukeji.com, api.udache.com, access-web.xiaojukeji.com, as.xiaojukeji.com, htwkop.xiaojukeji.com, htwkop-st.xiaojukeji.com, daijia.kuaidadi.com, freight.xiaojukeji.com, poi.map.xiaojukeji.com, ct.xiaojukeji.com, mapi.xiaojukeji.com, manhattan.webapp.xiaojukeji.com, travel-alioth.xiaojukeji.com, lion.didialift.com, ddpay.xiaojukeji.com, 123.207.209.*, 117.51.168.*, 113.46.225.*

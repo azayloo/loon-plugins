@@ -1,4 +1,4 @@
-// 滴滴净化 Qiqi v2：登录态回弹修复。core 底栏 bottom_nav_list 按 id 只留 home_page/user_center（删 message_center/itinerary）；
+// 滴滴净化 Qiqi v3：私有长连接通道修复（gwp 网关断、access-web/as/udache 非HTTPS降级、MITM 名单扩 IP 段）；v2 登录态回弹修复。core 底栏 bottom_nav_list 按 id 只留 home_page/user_center（删 message_center/itinerary）；
 // 立减横幅 call_car_card_80/new_loss_banner_card 全删；other/fast 删 order_cards 与运营卡；mget 删 mult_home_banner；
 // api.udache 打车首页 layout 只留核心实例；我的页去营销。保定位、目的地、打车、顺风车、代驾、预约、接送机、支付、设置。
 const url = (typeof $request !== 'undefined' && $request.url) || '';
@@ -90,6 +90,8 @@ if (obj && obj.data && typeof obj.data === 'object') {
         }
       } else if (v && typeof v === 'object') for (const k of Object.keys(v)) cleanTitles(v[k]);
     })(data);
+  } else if (url.includes('/ep/as/toggles') || url.includes('querySellCardSummary') || url.includes('queryWelfareCenter')) {
+    for (const k of Object.keys(data)) delete data[k];
   } else if (url.includes('/resapi/activity/')) {
     delete data.mult_home_banner;
     (function clearPas(v) {
