@@ -71,9 +71,17 @@ if (obj && obj.data) {
         for (const k of Object.keys(v)) cleanTitles(v[k]);
       }
     })(inst);
-  } else if (url.includes('/resapi/activity/mget')) {
-    if (data.pas_start_page) data.pas_start_page = [];
-    if (data.pas_notice_webview) data.pas_notice_webview = [];
+  } else if (url.includes('/resapi/activity/')) {
+    // 开屏/弹窗：递归清空所有 pas_* 与 start_page/notice/splash 类字段
+    (function clearPas(v) {
+      if (Array.isArray(v)) { v.forEach(clearPas); return; }
+      if (v && typeof v === 'object') {
+        for (const k of Object.keys(v)) {
+          if (/^(pas_|start_page|splash|notice_webview|popup|ad_)/i.test(k)) v[k] = Array.isArray(v[k]) ? [] : (typeof v[k] === 'object' && v[k] ? {} : v[k]);
+          else clearPas(v[k]);
+        }
+      }
+    })(data);
   } else if (url.includes('/homepage/v1/get_all_config')) {
     dropTabs(data);
   }
