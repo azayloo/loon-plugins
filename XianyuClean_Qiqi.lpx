@@ -1,0 +1,22 @@
+#!name = 闲鱼净化
+#!desc = 我的页干净清爽：去借钱/超强擦亮/小法庭/公约/圈子图标，闲鱼币领币/神奇鱼塘/闲鱼游戏/现金签到/个人财报卡片，猜你喜欢推荐流；开屏/策略/推荐接口拦截。保账号、我发布的/卖出的/买到的、收藏、设置、客服、登录/搜索/下单/聊天。原 kelee 闲鱼插件请停用，只留这一份。未实机验证，冷启动两次看效果。
+#!author = Qiqi
+#!homepage = https://github.com/azayloo/loon-plugins
+#!tag = 去广告,闲鱼
+#!loon_version = 3.5.1
+#!date = 2026-12-31
+
+[Rewrite]
+request if ${url} ~= /^https:\/\/(g-)?acs\.m\.goofish\.com\/gw\/mtop\.taobao\.idlecommerce\.splash\.(async\.)?ads\//i then reject_dict(200)
+request if ${url} ~= /^https:\/\/(g-)?acs\.m\.goofish\.com\/gw\/mtop\.taobao\.idle\.user\.strategy\.list\//i then reject_dict(200)
+request if ${url} ~= /^https:\/\/(g-)?acs\.m\.goofish\.com\/gw\/mtop\.taobao\.idle\.item\.recommend\.list\//i then reject_dict(200)
+request if ${url} ~= /^https:\/\/(g-)?acs\.m\.goofish\.com\/gw\/mtop\.taobao\.idle\.item\.buy\.feeds\//i then reject_dict(200)
+request if ${url} ~= /^https:\/\/(g-)?acs\.m\.goofish\.com\/gw\/mtop\.taobao\.idle\.playboy\.recommend\//i then reject_dict(200)
+request if ${url} ~= /^https:\/\/(g-)?acs\.m\.goofish\.com\/gw\/mtop\.idle\.mini\.game\.recommend\.user\.profile\//i then reject_dict(200)
+request if ${url} ~= /^https:\/\/(g-)?acs\.m\.goofish\.com\/gw\/mtop\.taobao\.idlemtopsearch\.search\.shade\//i then reject_dict(200)
+
+[Script]
+http-response ^https://(g-)?acs\.m\.goofish\.com/gw/mtop\.idle\.user\.page\.my\.adapter/ script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/XianyuClean_Qiqi.js,requires-body=true,timeout=30,enable=true,tag=闲鱼-我的页净化
+
+[MitM]
+hostname = acs.m.goofish.com, g-acs.m.goofish.com
