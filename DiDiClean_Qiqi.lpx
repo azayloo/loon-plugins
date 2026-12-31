@@ -13,9 +13,11 @@ URL-REGEX,^https?://img-ys011\.didistatic\.com/static/ad_oss/,REJECT
 URL-REGEX,^https?://hd\.xiaojukeji\.com/d,REJECT
 
 [Script]
-http-response ^https://conf\.diditaxi\.com\.cn/homepage/v1/(core|other/(fast|slow)|get_all_config) script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/DiDiClean_Qiqi.js,requires-body=true,timeout=30,enable=true,tag=滴滴-首页净化
-http-response ^https://common\.diditaxi\.com\.cn/common/v5/usercenter/layout script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/DiDiClean_Qiqi.js,requires-body=true,timeout=30,enable=true,tag=滴滴-我的页净化
+http-response ^https://conf\.diditaxi\.com\.cn/homepage/v1/(core|other/(fast|slow)|get_all_config|oversea/layout) script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/DiDiClean_Qiqi.js,requires-body=true,timeout=30,enable=true,tag=滴滴-首页净化
+http-response ^https://common\.diditaxi\.com\.cn/common/v5/usercenter/(layout|me) script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/DiDiClean_Qiqi.js,requires-body=true,timeout=30,enable=true,tag=滴滴-我的页净化
 http-response ^https://res\.xiaojukeji\.com/resapi/activity/(mget|xpget) script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/DiDiClean_Qiqi.js,requires-body=true,timeout=30,enable=true,tag=滴滴-开屏弹窗
 
+http-response ^https://api\.udache\.com/gulfstream/porsche/v\d/(dache_homepage_layout|bronze/pinchengle_homepage_layout) script-path=https://cdn.jsdelivr.net/gh/azayloo/loon-plugins@main/DiDiClean_Qiqi.js,requires-body=true,timeout=30,enable=true,tag=滴滴-打车首页净化
+
 [MitM]
-hostname = conf.diditaxi.com.cn, common.diditaxi.com.cn, res.xiaojukeji.com
+hostname = conf.diditaxi.com.cn, common.diditaxi.com.cn, res.xiaojukeji.com, api.udache.com
