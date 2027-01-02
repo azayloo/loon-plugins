@@ -1,4 +1,4 @@
-// 爱奇艺净化·七七自写 v20261216 iqclean-v20261216-bottomop
+// 爱奇艺净化·七七自写 v20270102 iqclean-v20270102-points-banner
 // 目标：去开屏/大屏推荐/信息流广告，底栏只留首页/会员/我的。保播放/登录/搜索。
 const url = $request.url;
 let body = $response.body;
@@ -17,6 +17,9 @@ try {
     if (["ad_info", "advertiser", "advertisement", "ad_data", "ad_content"].some(k => nonEmpty(i[k]))) return true;
     const t = String(i.card_type || i.item_type || i.type || "").toLowerCase();
     if (/(^|_)(ad|ads|advertise|commercial|ppc|sponsor)(_|$)/.test(t)) return true;
+    // 分类页运营横幅：积分兑好物/吃喝玩乐券包（电视剧/电影/综艺/动漫频道共用下发）
+    const s = JSON.stringify(i);
+    if (s.length < 4000 && /积分兑好物|吃喝玩乐券包|券包随心领/.test(s)) return true;
     return false;
   };
   const deepClean = (o, depth) => {
